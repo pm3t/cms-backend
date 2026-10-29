@@ -92,5 +92,15 @@ export const eventController = {
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }
+    },
+
+    async deleteRegistration(req: any, res: Response) {
+        try {
+            const { eventId, id } = req.params;
+            await eventService.deleteRegistration(req.user.tenantId, eventId, id);
+            res.json({ success: true });
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
     }
 };

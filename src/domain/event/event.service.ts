@@ -236,4 +236,15 @@ export class EventService {
             data: updateData
         });
     }
+
+    async deleteRegistration(tenantId: string, eventId: string, registrationId: string) {
+        const event = await prisma.event.findFirst({
+            where: { id: eventId, tenantId }
+        });
+        if (!event) throw new Error('Unauthorized or event not found');
+
+        return prisma.eventRegistration.delete({
+            where: { id: registrationId }
+        });
+    }
 }

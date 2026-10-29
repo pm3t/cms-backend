@@ -18,8 +18,9 @@ router.get('/:id', eventController.details);
 router.put('/:id', eventController.update);
 router.delete('/:id', eventController.remove);
 
-// Checkin & Reminders
+// Checkin, Reminders & Registration Management
 router.patch('/:eventId/registrations/:id/checkin', eventController.checkin);
+router.delete('/:eventId/registrations/:id', eventController.deleteRegistration);
 router.post('/:id/remind-all', eventController.remindAll);
 
 export default router;
