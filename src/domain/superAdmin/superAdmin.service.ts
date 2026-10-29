@@ -114,22 +114,118 @@ export class SuperAdminService {
         });
     }
 
+    async deleteTenant(id: string) {
+        const tenant = await prisma.tenant.findUnique({
+            where: { id },
+            select: { id: true, name: true }
+        });
+        if (!tenant) throw new Error('Tenant tidak ditemukan');
+
+        await this.bulkDeleteTenants([id]);
+        return { success: true, message: `Tenant ${tenant.name} berhasil dihapus beserta seluruh datanya` };
+    }
+
     async bulkDeleteTenants(ids: string[]) {
         if (!ids || ids.length === 0) return { count: 0 };
 
-        // We use a transaction to ensure all related data is deleted
-        // Note: Prisma usually handles cascade if configured in schema, 
-        // but explicit deletion is safer for critical data.
-        return prisma.$transaction([
-            // Deleting in order to satisfy FK constraints
-            prisma.invoice.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.subscription.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.user.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.member.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.family.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.event.deleteMany({ where: { tenantId: { in: ids } } }),
-            prisma.tenant.deleteMany({ where: { id: { in: ids } } }),
-        ]);
+        return prisma.$transaction(async (tx) => {
+            // 1. Audit logs & member activity logs
+            await tx.auditLog.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.memberActivityLog.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 2. Gamification & Bible records
+            await tx.bibleWordleAttempt.deleteMany({ where: { wordleDay: { tenantId: { in: ids } } } });
+            await tx.bibleWordleDay.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.bibleGameAttempt.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.memberGameScore.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.bibleQuestion.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.memberReadingProgress.deleteMany({ where: { plan: { tenantId: { in: ids } } } });
+            await tx.bibleReadingPlanDay.deleteMany({ where: { plan: { tenantId: { in: ids } } } });
+            await tx.bibleReadingPlan.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.dailyDevotion.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.digitalConfig.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.sermon.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.bulletin.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 3. Facility, Equipment & Maintenance
+            await tx.equipmentLog.deleteMany({ where: { equipment: { tenantId: { in: ids } } } });
+            await tx.equipment.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.maintenanceSchedule.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.facilityBooking.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.facility.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.utilityRecord.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 4. Documents, Certificates & Reports
+            await tx.documentVersion.deleteMany({ where: { document: { tenantId: { in: ids } } } });
+            await tx.document.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.sacramentRequest.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.certificate.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.certificateTemplate.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.reportTemplate.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 5. Pastoral & Care
+            await tx.careGroupMember.deleteMany({ where: { group: { tenantId: { in: ids } } } });
+            await tx.careGroup.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.crisisRecord.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.emergencyContact.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.counselingRecord.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.prayerRequest.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.pastoralVisitation.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 6. Ministry, Volunteers & Rosters
+            await tx.servicePosition.deleteMany({ where: { roster: { ministry: { tenantId: { in: ids } } } } });
+            await tx.serviceRoster.deleteMany({ where: { ministry: { tenantId: { in: ids } } } });
+            await tx.volunteerApplication.deleteMany({ where: { recruitment: { ministry: { tenantId: { in: ids } } } } });
+            await tx.volunteerRecruitment.deleteMany({ where: { ministry: { tenantId: { in: ids } } } });
+            await tx.memberSkill.deleteMany({ where: { member: { tenantId: { in: ids } } } });
+            await tx.skill.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.ministryMember.deleteMany({ where: { ministry: { tenantId: { in: ids } } } });
+            await tx.ministry.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 7. Small Groups
+            await tx.smallGroupAttendance.deleteMany({ where: { meeting: { group: { tenantId: { in: ids } } } } });
+            await tx.smallGroupMeeting.deleteMany({ where: { group: { tenantId: { in: ids } } } });
+            await tx.smallGroupMember.deleteMany({ where: { group: { tenantId: { in: ids } } } });
+            await tx.smallGroupJoinRequest.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.smallGroup.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 8. Events & Worship Services
+            await tx.eventRegistration.deleteMany({ where: { event: { tenantId: { in: ids } } } });
+            await tx.event.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.attendanceRecord.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.worshipService.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 9. Finance, Billing & Invoices
+            await tx.budget.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.pledge.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.financialRecord.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.donationProject.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.invoice.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.subscription.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 10. Communication
+            await tx.newsletter.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.notification.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.communicationLog.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.communicationTemplate.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.announcement.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 11. Members, Sacraments & Families
+            await tx.sacramentRecord.deleteMany({ where: { member: { tenantId: { in: ids } } } });
+            await tx.familyInvitation.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.member.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.family.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 12. Users, Roles & Branches
+            await tx.rolePermission.deleteMany({ where: { role: { tenantId: { in: ids } } } });
+            await tx.user.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.role.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.branch.deleteMany({ where: { tenantId: { in: ids } } });
+
+            // 13. Tenant itself
+            const res = await tx.tenant.deleteMany({ where: { id: { in: ids } } });
+            return res;
+        });
     }
 
     async listPlans() {

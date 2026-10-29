@@ -18,6 +18,7 @@ router.get('/tenants', superAdminController.listTenants);
 router.get('/tenants/:id', superAdminController.getTenantDetails);
 router.patch('/tenants/:id/suspend', superAdminController.suspendTenant);
 router.patch('/tenants/:id/activate', superAdminController.activateTenant);
+router.delete('/tenants/:id', superAdminController.deleteTenant);
 router.post('/tenants/bulk-delete', superAdminController.bulkDeleteTenants);
 router.patch('/tenants/:id/plan', superAdminController.changeTenantPlanDirectly);
 

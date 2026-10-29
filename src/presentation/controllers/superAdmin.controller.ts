@@ -58,6 +58,15 @@ export const superAdminController = {
         }
     },
 
+    async deleteTenant(req: Request, res: Response, next: NextFunction) {
+        try {
+            const result = await superAdminService.deleteTenant(req.params.id as string);
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
     async bulkDeleteTenants(req: Request, res: Response, next: NextFunction) {
         try {
             const { ids } = req.body;
