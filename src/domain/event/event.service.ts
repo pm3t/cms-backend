@@ -106,6 +106,11 @@ export class EventService {
                 location: true,
                 capacity: true,
                 isRegistrationOpen: true,
+                tenant: {
+                    select: {
+                        name: true
+                    }
+                },
                 _count: {
                     select: { registrations: { where: { status: RegistrationStatus.REGISTERED } } }
                 }
