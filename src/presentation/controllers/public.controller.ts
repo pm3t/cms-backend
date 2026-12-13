@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import { prisma } from '../../prisma';
 import { GivingService } from '../../domain/finance/giving.service';
+import { FinanceCategoryService } from '../../domain/finance/finance_category.service';
 
 const givingService = new GivingService();
+const financeCategoryService = new FinanceCategoryService();
 
 export const publicController = {
     async getChurchInfo(req: Request, res: Response) {
@@ -28,7 +30,17 @@ export const publicController = {
                 }
             });
             if (!tenant) return res.status(404).json({ error: 'Church not found' });
-            res.json(tenant);
+
+            const offeringCategories = await financeCategoryService.listCategories(tenant.id, {
+                type: 'OFFERING',
+                activeOnly: true,
+                publicOnly: true,
+            });
+
+            res.json({
+                ...tenant,
+                offeringCategories,
+            });
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }

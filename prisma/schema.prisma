@@ -55,6 +55,7 @@ model Tenant {
   donationProjects  DonationProject[]
   pledges           Pledge[]
   budgets           Budget[]
+  financeCategories FinanceCategory[]
 
   planId String? @map("plan_id")
   plan   Plan?   @relation(fields: [planId], references: [id])
@@ -593,6 +594,26 @@ model Budget {
   updatedAt DateTime @updatedAt
 
   @@unique([tenantId, year, month, category])
+}
+
+model FinanceCategory {
+  id          String          @id @default(uuid())
+  name        String
+  code        String?
+  type        TransactionType @default(OFFERING) // OFFERING or EXPENSE
+  description String?
+  isPublic    Boolean         @default(true) // Tampil di Portal Persembahan Online & Mobile
+  isActive    Boolean         @default(true)
+  sortOrder   Int             @default(0)
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, type, name])
+  @@index([tenantId, type])
 }
 
 // ==========================================

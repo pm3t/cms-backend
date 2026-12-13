@@ -1,8 +1,10 @@
 import { Response } from 'express';
 import { FinanceService } from '../../domain/finance/finance.service';
+import { FinanceCategoryService } from '../../domain/finance/finance_category.service';
 import { TransactionType } from '@prisma/client';
 
 const financeService = new FinanceService();
+const financeCategoryService = new FinanceCategoryService();
 
 export const financeController = {
     async list(req: any, res: Response) {
@@ -80,6 +82,48 @@ export const financeController = {
             }
             const result = await financeService.updateTransactionStatus(req.user.tenantId, req.params.id, status);
             res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    // --- CATEGORIES ---
+    async listCategories(req: any, res: Response) {
+        try {
+            const type = req.query.type as TransactionType | undefined;
+            const activeOnly = req.query.activeOnly === 'true';
+            const result = await financeCategoryService.listCategories(req.user.tenantId, {
+                type: type && ['OFFERING', 'EXPENSE', 'DONATION'].includes(type) ? type : undefined,
+                activeOnly,
+            });
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async createCategory(req: any, res: Response) {
+        try {
+            const result = await financeCategoryService.createCategory(req.user.tenantId, req.body);
+            res.status(201).json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async updateCategory(req: any, res: Response) {
+        try {
+            const result = await financeCategoryService.updateCategory(req.user.tenantId, req.params.id, req.body);
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async deleteCategory(req: any, res: Response) {
+        try {
+            await financeCategoryService.deleteCategory(req.user.tenantId, req.params.id);
+            res.status(204).send();
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }

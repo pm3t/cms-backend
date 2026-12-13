@@ -197,6 +197,7 @@ export class SuperAdminService {
 
             // 9. Finance, Billing & Invoices
             await tx.budget.deleteMany({ where: { tenantId: { in: ids } } });
+            await tx.financeCategory.deleteMany({ where: { tenantId: { in: ids } } });
             await tx.pledge.deleteMany({ where: { tenantId: { in: ids } } });
             await tx.financialRecord.deleteMany({ where: { tenantId: { in: ids } } });
             await tx.donationProject.deleteMany({ where: { tenantId: { in: ids } } });
