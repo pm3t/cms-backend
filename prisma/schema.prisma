@@ -186,6 +186,12 @@ enum MembershipStatus {
   GUEST
 }
 
+enum MemberType {
+  MEMBER
+  SYMPATHIZER
+  VISITOR
+}
+
 enum MemberCategory {
   CHILDREN
   YOUTH
@@ -284,8 +290,9 @@ model Member {
   photoUrl        String?
   referenceNumber String?
 
-  status   MembershipStatus @default(ACTIVE)
-  category MemberCategory   @default(ADULT)
+  status     MembershipStatus @default(ACTIVE)
+  memberType MemberType       @default(MEMBER)
+  category   MemberCategory   @default(ADULT)
 
   // Privacy configuration (e.g., hidden from public member directory)
   isPrivate  Boolean @default(false)

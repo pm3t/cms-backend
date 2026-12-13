@@ -11,7 +11,10 @@ export const memberController = {
     // --- MEMBERS ---
     async getMembers(req: any, res: Response, next: NextFunction) {
         try {
-            const records = await memberService.listMembers(req.user.tenantId);
+            const rawType = typeof req.query.memberType === 'string' ? req.query.memberType.toUpperCase() : undefined;
+            const validTypes = ['MEMBER', 'SYMPATHIZER', 'VISITOR'];
+            const memberType = rawType && validTypes.includes(rawType) ? (rawType as any) : undefined;
+            const records = await memberService.listMembers(req.user.tenantId, memberType);
             res.json(records);
         } catch (err: any) {
             res.status(400).json({ error: err.message });

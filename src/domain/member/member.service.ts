@@ -1,6 +1,6 @@
 import { prisma } from '../../prisma';
 import { z } from 'zod';
-import { MembershipStatus, MemberCategory } from '@prisma/client';
+import { MembershipStatus, MemberCategory, MemberType } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { canonicalPhone, getPhoneLookupVariants } from '../../lib/phone';
 
@@ -145,6 +145,7 @@ export const createMemberSchema = z.object({
     longitude: z.number().optional().nullable(),
     referenceNumber: z.string().optional().nullable(),
     status: z.nativeEnum(MembershipStatus).optional(),
+    memberType: z.nativeEnum(MemberType).optional(),
     category: z.nativeEnum(MemberCategory).optional(),
     isPrivate: z.boolean().optional(),
     familyId: z.string().nullable().optional(),
@@ -161,9 +162,12 @@ export const createMemberSchema = z.object({
 });
 
 export class MemberService {
-    async listMembers(tenantId: string) {
+    async listMembers(tenantId: string, memberType?: MemberType) {
         return prisma.member.findMany({
-            where: { tenantId },
+            where: {
+                tenantId,
+                ...(memberType ? { memberType } : {})
+            },
             include: {
                 family: true,
                 sacraments: true
@@ -334,6 +338,15 @@ export class MemberService {
             };
             const finalStatus = statusMap[rawStatus] || 'ACTIVE';
 
+            // Map MemberType enum (Jemaat / Simpatisan / Tamu)
+            const rawType = (raw.memberType || raw.member_type || raw.tipe || raw.jenis || '').toString().trim().toUpperCase();
+            const typeMap: Record<string, MemberType> = {
+                'MEMBER': 'MEMBER', 'JEMAAT': 'MEMBER', 'ANGGOTA': 'MEMBER',
+                'SYMPATHIZER': 'SYMPATHIZER', 'SIMPATISAN': 'SYMPATHIZER',
+                'VISITOR': 'VISITOR', 'TAMU': 'VISITOR', 'PENGUNJUNG': 'VISITOR', 'GUEST': 'VISITOR'
+            };
+            const finalMemberType: MemberType = typeMap[rawType] || 'MEMBER';
+
             // Map Category enum
             const rawCat = raw.category?.toUpperCase() || '';
             const catMap: Record<string, MemberCategory> = {
@@ -408,6 +421,7 @@ export class MemberService {
                             referenceNumber: referenceNumber || existingMember.referenceNumber,
                             category: finalCat,
                             status: finalStatus,
+                            ...(rawType ? { memberType: finalMemberType } : {}),
                             // Set default password if the existing member doesn't have one yet
                             ...(existingMember.passwordHash ? {} : { passwordHash: defaultPasswordHash })
                         }
@@ -427,6 +441,7 @@ export class MemberService {
                             referenceNumber: referenceNumber?.trim() || null,
                             category: finalCat,
                             status: finalStatus,
+                            memberType: finalMemberType,
                             passwordHash: defaultPasswordHash,
                             isImported: true,
                         }
