@@ -182,7 +182,16 @@ export class MemberService {
             include: { 
                 family: true, 
                 sacraments: true,
-                skills: { include: { skill: true } }
+                skills: { include: { skill: true } },
+                adminUser: {
+                    select: {
+                        id: true,
+                        email: true,
+                        name: true,
+                        scopedMinistryId: true,
+                        role: { select: { name: true } },
+                    }
+                }
             }
         });
         if (!member || member.tenantId !== tenantId) throw new Error('Member not found');
@@ -464,10 +473,18 @@ export class MemberService {
         await this.getMember(tenantId, memberId);
 
         const passwordHash = await bcrypt.hash(password, 10);
-        return prisma.member.update({
+        const updated = await prisma.member.update({
             where: { id: memberId },
             data: { passwordHash }
         });
+
+        // Synchronize password with linked Web Admin account if present
+        await prisma.user.updateMany({
+            where: { tenantId, memberId },
+            data: { password: passwordHash }
+        });
+
+        return updated;
     }
 
     async getCongregationMapData(tenantId: string, queryFilters: any = {}) {

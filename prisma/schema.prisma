@@ -124,6 +124,8 @@ model User {
   isSuperAdmin     Boolean   @default(false)
   scopedMinistryId String?
   scopedMinistry   Ministry? @relation("UserScopedMinistry", fields: [scopedMinistryId], references: [id], onDelete: SetNull)
+  memberId         String?   @unique
+  member           Member?   @relation("UserMemberAccount", fields: [memberId], references: [id], onDelete: SetNull)
   createdAt        DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -342,6 +344,7 @@ model Member {
   ministryMemberships        MinistryMember[]
   ledMinistries              Ministry[]                  @relation("MinistryLeader")
   ministryMeetingAttendances MinistryMeetingAttendance[]
+  adminUser                  User?                       @relation("UserMemberAccount")
   skills                 MemberSkill[]
   volunteerApplications  VolunteerApplication[]
   servicePositions       ServicePosition[]

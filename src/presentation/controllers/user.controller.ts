@@ -27,13 +27,21 @@ export const userController = {
     async createUser(req: AuthRequest, res: Response) {
         try {
             const tenantId = req.user!.tenantId;
-            const { email, name, password, modules, roleName } = req.body;
+            const { email, name, password, modules, roleName, scopedMinistryId, memberId } = req.body;
 
-            if (!email || !name || !password) {
+            if (!email || !name || (!password && !memberId)) {
                 return res.status(400).json({ error: 'Email, nama, dan password wajib diisi.' });
             }
 
-            const user = await userService.createUser(tenantId, { email, name, password, modules, roleName });
+            const user = await userService.createUser(tenantId, {
+                email,
+                name,
+                password,
+                modules,
+                roleName,
+                scopedMinistryId,
+                memberId,
+            });
             res.status(201).json(user);
         } catch (error: any) {
             // Check if it's a limit error (403) or other error
@@ -48,9 +56,17 @@ export const userController = {
         try {
             const tenantId = req.user!.tenantId;
             const userId = req.params.id as string;
-            const { name, email, password, modules, roleName } = req.body;
+            const { name, email, password, modules, roleName, scopedMinistryId, memberId } = req.body;
 
-            const user = await userService.updateUser(tenantId, userId, { name, email, password, modules, roleName });
+            const user = await userService.updateUser(tenantId, userId, {
+                name,
+                email,
+                password,
+                modules,
+                roleName,
+                scopedMinistryId,
+                memberId,
+            });
             res.json(user);
         } catch (error: any) {
             res.status(400).json({ error: error.message });

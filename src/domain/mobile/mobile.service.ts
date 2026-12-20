@@ -868,6 +868,12 @@ export class MobileService {
       }
     });
 
+    // Synchronize password with linked Web Admin account if present
+    await prisma.user.updateMany({
+      where: { memberId: member.id },
+      data: { password: passwordHash }
+    });
+
     return { message: 'Password berhasil direset. Silakan login kembali.' };
   }
 

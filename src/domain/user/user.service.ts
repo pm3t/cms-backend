@@ -42,6 +42,18 @@ export class UserService {
                 scopedMinistry: {
                     select: { id: true, name: true, unitType: true }
                 },
+                memberId: true,
+                member: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        photoUrl: true,
+                        status: true,
+                        phone: true,
+                        email: true,
+                    }
+                },
                 createdAt: true,
                 role: {
                     select: {
@@ -82,6 +94,8 @@ export class UserService {
                 isSuperAdmin: u.isSuperAdmin,
                 scopedMinistryId: u.scopedMinistryId,
                 scopedMinistry: u.scopedMinistry,
+                memberId: u.memberId,
+                member: u.member,
                 createdAt: u.createdAt,
                 roleName: u.isSuperAdmin ? 'Super Admin' : (u.role?.name || 'Administrator'),
                 permissions: userPermissions
@@ -95,10 +109,11 @@ export class UserService {
     async createUser(tenantId: string, data: { 
         email: string; 
         name: string; 
-        password: string;
+        password?: string;
         modules?: string[];
         roleName?: string;
         scopedMinistryId?: string | null;
+        memberId?: string | null;
     }) {
         // 1. Get current subscription and its plan limit
         const sub = await prisma.subscription.findFirst({
@@ -153,26 +168,71 @@ export class UserService {
             }
         }
 
-        // 7. Create the user
-        const hashedPassword = await bcrypt.hash(data.password, 10);
+        // 7. Validate optional Member link & synchronize password (1 password for Web Admin & Mobile App)
+        const linkedMemberId = data.memberId ? data.memberId.trim() || null : null;
+        let linkedMember: any = null;
+        if (linkedMemberId) {
+            linkedMember = await prisma.member.findFirst({
+                where: { id: linkedMemberId, tenantId },
+                include: { adminUser: { select: { id: true } } },
+            });
+            if (!linkedMember) {
+                throw new Error('Data jemaat tidak ditemukan.');
+            }
+            if (linkedMember.adminUser) {
+                throw new Error('Jemaat ini sudah tertaut dengan akun Web Admin lain.');
+            }
+            if (linkedMember.status !== 'ACTIVE') {
+                throw new Error('Tidak dapat memberi akses Web Admin: status jemaat sedang tidak aktif / pindah.');
+            }
+        }
 
-        return prisma.user.create({
+        let hashedPassword: string;
+        const rawPassword = data.password?.trim();
+        if (rawPassword) {
+            if (rawPassword.length < 6) {
+                throw new Error('Password minimal 6 karakter.');
+            }
+            hashedPassword = await bcrypt.hash(rawPassword, 10);
+        } else if (linkedMember?.passwordHash) {
+            // Reuse existing Mobile App password so worker only needs 1 password!
+            hashedPassword = linkedMember.passwordHash;
+        } else {
+            throw new Error('Password wajib diisi (minimal 6 karakter).');
+        }
+
+        const created = await prisma.user.create({
             data: {
                 email: data.email.trim().toLowerCase(),
                 name: data.name.trim(),
                 password: hashedPassword,
                 tenantId: tenantId,
                 roleId: role.id,
-                scopedMinistryId: data.scopedMinistryId || null
+                scopedMinistryId: data.scopedMinistryId || null,
+                memberId: linkedMemberId
             },
             select: {
                 id: true,
                 email: true,
                 name: true,
                 scopedMinistryId: true,
+                memberId: true,
                 createdAt: true
             }
         });
+
+        // Sync password to linked Member so Mobile App uses the exact same password
+        if (linkedMemberId && rawPassword) {
+            await prisma.member.update({
+                where: { id: linkedMemberId },
+                data: {
+                    passwordHash: hashedPassword,
+                    ...(linkedMember && !linkedMember.email ? { email: data.email.trim().toLowerCase() } : {})
+                }
+            });
+        }
+
+        return created;
     }
 
     /**
@@ -185,6 +245,7 @@ export class UserService {
         modules?: string[];
         roleName?: string;
         scopedMinistryId?: string | null;
+        memberId?: string | null;
     }) {
         const user = await prisma.user.findFirst({
             where: { id: userId, tenantId },
@@ -245,24 +306,54 @@ export class UserService {
         const updateData: any = {};
         if (data.name) updateData.name = data.name.trim();
         if (data.email) updateData.email = data.email.trim().toLowerCase();
+        let newHashedPassword: string | null = null;
         if (data.password && data.password.trim() !== '') {
-            updateData.password = await bcrypt.hash(data.password, 10);
+            newHashedPassword = await bcrypt.hash(data.password, 10);
+            updateData.password = newHashedPassword;
         }
         if (roleId) updateData.roleId = roleId;
         if (data.scopedMinistryId !== undefined) {
             updateData.scopedMinistryId = data.scopedMinistryId || null;
         }
 
-        return prisma.user.update({
+        let effectiveMemberId = user.memberId;
+        if (data.memberId !== undefined) {
+            const nextMemberId = data.memberId ? data.memberId.trim() || null : null;
+            if (nextMemberId && nextMemberId !== user.memberId) {
+                const targetMember = await prisma.member.findFirst({
+                    where: { id: nextMemberId, tenantId },
+                    include: { adminUser: { select: { id: true } } },
+                });
+                if (!targetMember) throw new Error('Data jemaat tidak ditemukan.');
+                if (targetMember.adminUser && targetMember.adminUser.id !== userId) {
+                    throw new Error('Jemaat ini sudah tertaut dengan akun Web Admin lain.');
+                }
+            }
+            updateData.memberId = nextMemberId;
+            effectiveMemberId = nextMemberId;
+        }
+
+        const updated = await prisma.user.update({
             where: { id: userId },
             data: updateData,
             select: {
                 id: true,
                 email: true,
                 name: true,
+                memberId: true,
                 createdAt: true
             }
         });
+
+        // Keep linked Member's mobile password synchronized
+        if (newHashedPassword && effectiveMemberId) {
+            await prisma.member.update({
+                where: { id: effectiveMemberId },
+                data: { passwordHash: newHashedPassword }
+            });
+        }
+
+        return updated;
     }
 
     /**
@@ -307,9 +398,18 @@ export class UserService {
 
         const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-        return prisma.user.update({
+        const updated = await prisma.user.update({
             where: { id: userId },
             data: { password: hashedPassword }
         });
+
+        if (user.memberId) {
+            await prisma.member.update({
+                where: { id: user.memberId },
+                data: { passwordHash: hashedPassword }
+            });
+        }
+
+        return updated;
     }
 }

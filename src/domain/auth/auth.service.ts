@@ -93,7 +93,16 @@ export class AuthService {
         const user = await prisma.user.findFirst({ 
             where: { email, tenantId }, 
             include: { 
-                tenant: true, 
+                tenant: true,
+                member: {
+                    select: {
+                        id: true,
+                        status: true,
+                        photoUrl: true,
+                        firstName: true,
+                        lastName: true
+                    }
+                },
                 role: {
                     include: {
                         permissions: {
@@ -104,6 +113,11 @@ export class AuthService {
             } 
         });
         if (!user) throw new Error('Invalid credentials');
+
+        // Automatically block Web Admin login if linked Member is inactive / moved / deceased
+        if (!user.isSuperAdmin && user.member && user.member.status !== 'ACTIVE') {
+            throw new Error('Akses Web Admin dinonaktifkan karena status keanggotaan jemaat Anda saat ini tidak aktif / pindah.');
+        }
 
         const valid = await bcrypt.compare(password, user.password);
         if (!valid) throw new Error('Invalid credentials');
@@ -124,6 +138,8 @@ export class AuthService {
                 email: user.email,
                 role: user.isSuperAdmin ? 'Super Admin' : (user.role?.name || 'Administrator'),
                 organization_id: user.tenantId,
+                memberId: user.memberId || null,
+                photoUrl: user.member?.photoUrl || null,
                 permissions
             }
         };
