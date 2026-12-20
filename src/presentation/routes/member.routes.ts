@@ -18,6 +18,13 @@ memberRouter.post('/', memberController.createMember);
 memberRouter.post('/import', memberController.importCsv);
 memberRouter.delete('/bulk', memberController.bulkDeleteMembers);
 
+// Master Rayon routes
+memberRouter.get('/rayons', memberController.getRayons);
+memberRouter.post('/rayons', memberController.createRayon);
+memberRouter.post('/rayons/sync', memberController.syncRayons);
+memberRouter.patch('/rayons/:id', memberController.updateRayon);
+memberRouter.delete('/rayons/:id', memberController.deleteRayon);
+
 memberRouter.get('/families/generate-kkj', memberController.generateKkjNumber);
 memberRouter.get('/families/all', memberController.getFamilies);
 memberRouter.get('/families/:id', memberController.getFamilyById);

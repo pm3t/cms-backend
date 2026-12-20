@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { MemberService, FamilyService, SacramentService } from '../../domain/member/member.service';
+import { rayonService } from '../../domain/member/rayon.service';
 import { prisma } from '../../prisma';
 import { getUploadUrl } from '../middlewares/upload.middleware';
 
@@ -238,6 +239,52 @@ export const memberController = {
         try {
             const updated = await memberService.updateMemberLocation(req.user.tenantId, req.params.id, req.body);
             res.json(updated);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async getRayons(req: any, res: Response, next: NextFunction) {
+        try {
+            const includeInactive = req.query.includeInactive === 'true';
+            const rayons = await rayonService.listRayons(req.user.tenantId, includeInactive);
+            res.json(rayons);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async createRayon(req: any, res: Response, next: NextFunction) {
+        try {
+            const created = await rayonService.createRayon(req.user.tenantId, req.body);
+            res.status(201).json(created);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async updateRayon(req: any, res: Response, next: NextFunction) {
+        try {
+            const updated = await rayonService.updateRayon(req.user.tenantId, req.params.id, req.body);
+            res.json(updated);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async deleteRayon(req: any, res: Response, next: NextFunction) {
+        try {
+            const result = await rayonService.deleteRayon(req.user.tenantId, req.params.id);
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async syncRayons(req: any, res: Response, next: NextFunction) {
+        try {
+            const result = await rayonService.syncFromExistingData(req.user.tenantId);
+            res.json(result);
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }

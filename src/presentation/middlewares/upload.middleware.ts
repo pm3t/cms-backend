@@ -2,9 +2,9 @@ import multer from 'multer';
 import multerS3 from 'multer-s3';
 import path from 'path';
 import fs from 'fs';
-import { s3Client, isS3Configured, S3_BUCKET_NAME } from '../../lib/s3';
+import { s3Client, isS3Configured, S3_BUCKET_NAME, S3_PUBLIC_URL, S3_ACL } from '../../lib/s3';
 
-const s3Acl = process.env.S3_ACL || 'public-read';
+const aclOption = S3_ACL ? { acl: S3_ACL } : {};
 
 // Helper to sanitize files and ensure unique names
 const getUniqueFilename = (file: Express.Multer.File) => {
@@ -43,7 +43,7 @@ const s3PhotoStorage = isS3Configured && s3Client
     ? multerS3({
           s3: s3Client,
           bucket: S3_BUCKET_NAME,
-          acl: s3Acl,
+          ...aclOption,
           contentType: multerS3.AUTO_CONTENT_TYPE,
           metadata: (_req, file, cb) => {
               cb(null, { fieldName: file.fieldname });
@@ -80,7 +80,7 @@ const s3ReceiptStorage = isS3Configured && s3Client
     ? multerS3({
           s3: s3Client,
           bucket: S3_BUCKET_NAME,
-          acl: s3Acl,
+          ...aclOption,
           contentType: multerS3.AUTO_CONTENT_TYPE,
           metadata: (_req, file, cb) => {
               cb(null, { fieldName: file.fieldname });
@@ -169,7 +169,7 @@ const s3DocumentStorage = isS3Configured && s3Client
     ? multerS3({
           s3: s3Client,
           bucket: S3_BUCKET_NAME,
-          acl: s3Acl,
+          ...aclOption,
           contentType: multerS3.AUTO_CONTENT_TYPE,
           metadata: (_req, file, cb) => {
               cb(null, { fieldName: file.fieldname });
@@ -198,9 +198,12 @@ export const documentUpload = multer({
 
 export function getUploadUrl(file: any, defaultLocalPath: string): string {
     if (!file) return '';
+    if (file.key && S3_PUBLIC_URL) {
+        return `${S3_PUBLIC_URL}/${file.key}`;
+    }
     if (file.location) {
         if (file.location.includes('backblazeb2.com')) {
-            const bucket = process.env.S3_BUCKET_NAME || 'eklesia-uploads';
+            const bucket = S3_BUCKET_NAME || 'eklesia-uploads';
             const endpoint = process.env.S3_ENDPOINT || '';
             const podMatch = endpoint.match(/us-east-(\d+)/) || file.location.match(/us-east-(\d+)/);
             const podNumber = podMatch ? podMatch[1] : '005';
