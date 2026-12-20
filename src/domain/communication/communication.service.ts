@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CommLogStatus, CommunicationChannel } from '@prisma/client';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
+import { MinistryMeetingService } from '../ministry/ministry_meeting.service';
 
 export const templateSchema = z.object({
     name: z.string().min(2),
@@ -13,7 +14,10 @@ export const templateSchema = z.object({
 
 export const bulkMessageSchema = z.object({
     templateId: z.string().uuid(),
-    recipientCategory: z.enum(['ALL', 'ADULT', 'YOUTH', 'CHILDREN', 'ELDERLY', 'LEADERS', 'ABSENTEES']),
+    recipientCategory: z.enum(['ALL', 'ADULT', 'YOUTH', 'CHILDREN', 'ELDERLY', 'LEADERS', 'ABSENTEES', 'MINISTRY']),
+    ministryId: z.string().uuid().optional().nullable(),
+    includeSubUnits: z.boolean().optional(),
+    leadersOnly: z.boolean().optional(),
     metadata: z.record(z.string(), z.any()).optional()
 });
 
@@ -121,7 +125,7 @@ export class CommunicationService {
      * Send message to multiple recipients based on category
      */
     async sendBulkMessage(tenantId: string, data: any) {
-        const { templateId, recipientCategory } = bulkMessageSchema.parse(data);
+        const { templateId, recipientCategory, ministryId, includeSubUnits, leadersOnly } = bulkMessageSchema.parse(data);
         
         const template = await prisma.communicationTemplate.findFirst({
             where: { id: templateId, tenantId }
@@ -164,6 +168,16 @@ export class CommunicationService {
             const absenteeIds = absentees.map(a => a.id);
             recipients = await prisma.member.findMany({
                 where: { tenantId, id: { in: absenteeIds } }
+            });
+        } else if (recipientCategory === 'MINISTRY') {
+            if (!ministryId) throw new Error('Unit / Bidang tujuan wajib dipilih.');
+            const contacts = await MinistryMeetingService.getUnitContacts(tenantId, ministryId, {
+                includeSubUnits: Boolean(includeSubUnits),
+                leadersOnly: Boolean(leadersOnly),
+            });
+            const memberIds = contacts.map((c: any) => c.memberId);
+            recipients = await prisma.member.findMany({
+                where: { tenantId, id: { in: memberIds }, status: 'ACTIVE' }
             });
         } else {
             const query: any = { tenantId, status: 'ACTIVE' };

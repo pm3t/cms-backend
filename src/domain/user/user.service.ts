@@ -38,6 +38,10 @@ export class UserService {
                 name: true,
                 is2FAEnabled: true,
                 isSuperAdmin: true,
+                scopedMinistryId: true,
+                scopedMinistry: {
+                    select: { id: true, name: true, unitType: true }
+                },
                 createdAt: true,
                 role: {
                     select: {
@@ -76,6 +80,8 @@ export class UserService {
                 name: u.name,
                 is2FAEnabled: u.is2FAEnabled,
                 isSuperAdmin: u.isSuperAdmin,
+                scopedMinistryId: u.scopedMinistryId,
+                scopedMinistry: u.scopedMinistry,
                 createdAt: u.createdAt,
                 roleName: u.isSuperAdmin ? 'Super Admin' : (u.role?.name || 'Administrator'),
                 permissions: userPermissions
@@ -92,6 +98,7 @@ export class UserService {
         password: string;
         modules?: string[];
         roleName?: string;
+        scopedMinistryId?: string | null;
     }) {
         // 1. Get current subscription and its plan limit
         const sub = await prisma.subscription.findFirst({
@@ -155,12 +162,14 @@ export class UserService {
                 name: data.name.trim(),
                 password: hashedPassword,
                 tenantId: tenantId,
-                roleId: role.id
+                roleId: role.id,
+                scopedMinistryId: data.scopedMinistryId || null
             },
             select: {
                 id: true,
                 email: true,
                 name: true,
+                scopedMinistryId: true,
                 createdAt: true
             }
         });
@@ -175,6 +184,7 @@ export class UserService {
         password?: string;
         modules?: string[];
         roleName?: string;
+        scopedMinistryId?: string | null;
     }) {
         const user = await prisma.user.findFirst({
             where: { id: userId, tenantId },
@@ -239,6 +249,9 @@ export class UserService {
             updateData.password = await bcrypt.hash(data.password, 10);
         }
         if (roleId) updateData.roleId = roleId;
+        if (data.scopedMinistryId !== undefined) {
+            updateData.scopedMinistryId = data.scopedMinistryId || null;
+        }
 
         return prisma.user.update({
             where: { id: userId },

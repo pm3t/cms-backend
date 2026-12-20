@@ -11,6 +11,7 @@ financeRouter.use(FeatureGate('online_giving'));
 
 financeRouter.get('/', financeController.list);
 financeRouter.get('/summary', financeController.summary);
+financeRouter.get('/by-ministry', financeController.reportByMinistry);
 financeRouter.get('/categories', financeController.listCategories);
 financeRouter.post('/categories', financeController.createCategory);
 financeRouter.put('/categories/:id', financeController.updateCategory);

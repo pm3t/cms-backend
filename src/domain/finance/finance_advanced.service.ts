@@ -23,7 +23,8 @@ export const budgetSchema = z.object({
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(1).max(12).optional().nullable(),
   category: z.string().min(1),
-  amount: z.number().nonnegative()
+  amount: z.number().nonnegative(),
+  ministryId: z.string().uuid().optional().nullable()
 });
 
 export class FinanceAdvancedService {
@@ -139,12 +140,14 @@ export class FinanceAdvancedService {
   async listBudgets(tenantId: string, year: number) {
     return prisma.budget.findMany({
       where: { tenantId, year },
+      include: { ministry: { select: { id: true, name: true, unitType: true } } },
       orderBy: [{ month: 'asc' }, { category: 'asc' }]
     });
   }
 
   async setBudget(tenantId: string, data: any) {
     const parsed = budgetSchema.parse(data);
+    const ministryId = parsed.ministryId || null;
     return prisma.budget.upsert({
       where: {
         tenantId_year_month_category: {
@@ -154,8 +157,9 @@ export class FinanceAdvancedService {
           category: parsed.category
         }
       },
-      update: { amount: parsed.amount },
-      create: { ...parsed, tenantId }
+      update: { amount: parsed.amount, ministryId },
+      create: { ...parsed, ministryId, tenantId },
+      include: { ministry: { select: { id: true, name: true, unitType: true } } }
     });
   }
 

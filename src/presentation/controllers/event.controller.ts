@@ -8,7 +8,8 @@ export const eventController = {
     async list(req: any, res: Response) {
         try {
             const includeClosed = req.query.includeClosed === 'true';
-            const events = await eventService.getEvents(req.user.tenantId, includeClosed);
+            const ministryId = req.query.ministryId as string | undefined;
+            const events = await eventService.getEvents(req.user.tenantId, includeClosed, ministryId);
             res.json(events);
         } catch (error: any) {
             res.status(400).json({ error: error.message });

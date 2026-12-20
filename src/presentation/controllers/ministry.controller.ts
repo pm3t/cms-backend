@@ -1,13 +1,30 @@
 import { Request, Response } from 'express';
+import { prisma } from '../../prisma';
 import { MinistryService } from '../../domain/ministry/ministry.service';
 import { MinistryMeetingService } from '../../domain/ministry/ministry_meeting.service';
+
+async function getScopedMinistryId(req: Request): Promise<string | null> {
+    const userId = (req as any).user?.userId;
+    const isSuperAdmin = (req as any).user?.isSuperAdmin;
+    if (!userId || isSuperAdmin) return null;
+    const u = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { scopedMinistryId: true },
+    });
+    return u?.scopedMinistryId || null;
+}
 
 export class MinistryController {
     static async getMinistries(req: Request, res: Response) {
         try {
             const tenantId = (req as any).user.tenantId;
             const rosterOnly = req.query.rosterOnly === 'true';
+            const scopedId = await getScopedMinistryId(req);
             const ministries = await MinistryService.listMinistries(tenantId, { rosterOnly });
+            if (scopedId) {
+                const allowedIds = new Set(await MinistryMeetingService.getSubtreeIds(tenantId, scopedId));
+                return res.json(ministries.filter((m: any) => allowedIds.has(m.id)));
+            }
             res.json(ministries);
         } catch (err: any) {
             res.status(500).json({ error: err.message });
@@ -17,7 +34,24 @@ export class MinistryController {
     static async getOrgTree(req: Request, res: Response) {
         try {
             const tenantId = (req as any).user.tenantId;
+            const scopedId = await getScopedMinistryId(req);
             const tree = await MinistryService.getOrgTree(tenantId);
+            if (scopedId) {
+                const allowedIds = new Set(await MinistryMeetingService.getSubtreeIds(tenantId, scopedId));
+                const filteredFlat = tree.flat.filter((m: any) => allowedIds.has(m.id));
+                const nodeMap = new Map<string, any>();
+                filteredFlat.forEach((m: any) => nodeMap.set(m.id, { ...m, children: [] }));
+                const scopedRoots: any[] = [];
+                filteredFlat.forEach((m: any) => {
+                    const node = nodeMap.get(m.id);
+                    if (m.parentId && nodeMap.has(m.parentId)) {
+                        nodeMap.get(m.parentId).children.push(node);
+                    } else {
+                        scopedRoots.push(node);
+                    }
+                });
+                return res.json({ roots: scopedRoots, flat: filteredFlat, scopedMinistryId: scopedId });
+            }
             res.json(tree);
         } catch (err: any) {
             res.status(500).json({ error: err.message });
@@ -83,9 +117,15 @@ export class MinistryController {
     static async listMeetings(req: Request, res: Response) {
         try {
             const tenantId = (req as any).user.tenantId;
+            const scopedId = await getScopedMinistryId(req);
+            const requestedMinistryId = req.query.ministryId as string | undefined;
+            const effectiveMinistryId = requestedMinistryId || scopedId || undefined;
+            const effectiveIncludeSubUnits =
+                req.query.includeSubUnits === 'true' || (!requestedMinistryId && Boolean(scopedId));
+
             const meetings = await MinistryMeetingService.listMeetings(tenantId, {
-                ministryId: req.query.ministryId as string | undefined,
-                includeSubUnits: req.query.includeSubUnits === 'true',
+                ministryId: effectiveMinistryId,
+                includeSubUnits: effectiveIncludeSubUnits,
                 from: req.query.from as string | undefined,
                 to: req.query.to as string | undefined,
             });
@@ -108,8 +148,29 @@ export class MinistryController {
     static async createMeeting(req: Request, res: Response) {
         try {
             const tenantId = (req as any).user.tenantId;
-            const created = await MinistryMeetingService.createMeeting(tenantId, req.body);
+            const requestedBy = (req as any).user.name || (req as any).user.email;
+            const created = await MinistryMeetingService.createMeeting(tenantId, {
+                ...req.body,
+                requestedBy,
+            });
             res.status(201).json(created);
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    }
+
+    static async getUnitContacts(req: Request, res: Response) {
+        try {
+            const tenantId = (req as any).user.tenantId;
+            const contacts = await MinistryMeetingService.getUnitContacts(
+                tenantId,
+                req.params.id as string,
+                {
+                    includeSubUnits: req.query.includeSubUnits === 'true',
+                    leadersOnly: req.query.leadersOnly === 'true',
+                }
+            );
+            res.json(contacts);
         } catch (err: any) {
             res.status(400).json({ error: err.message });
         }
@@ -149,9 +210,10 @@ export class MinistryController {
     static async getAttendanceAnalytics(req: Request, res: Response) {
         try {
             const tenantId = (req as any).user.tenantId;
+            const scopedId = await getScopedMinistryId(req);
             const days = req.query.days ? Number(req.query.days) : 90;
             const analytics = await MinistryMeetingService.getAttendanceAnalytics(tenantId, {
-                ministryId: req.query.ministryId as string | undefined,
+                ministryId: (req.query.ministryId as string | undefined) || scopedId || undefined,
                 days,
             });
             res.json(analytics);

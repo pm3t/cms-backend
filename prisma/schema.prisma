@@ -121,8 +121,10 @@ model User {
   role         Role?    @relation(fields: [roleId], references: [id])
   totpSecret   String?
   is2FAEnabled Boolean  @default(false)
-  isSuperAdmin Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  isSuperAdmin     Boolean   @default(false)
+  scopedMinistryId String?
+  scopedMinistry   Ministry? @relation("UserScopedMinistry", fields: [scopedMinistryId], references: [id], onDelete: SetNull)
+  createdAt        DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
   announcements Announcement[] @relation("AnnouncementAuthor")
@@ -539,8 +541,13 @@ model FinancialRecord {
   pledgeId String?
   pledge   Pledge? @relation(fields: [pledgeId], references: [id])
 
+  ministryId String?
+  ministry   Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([ministryId])
 }
 
 model DonationProject {
@@ -594,10 +601,14 @@ model Budget {
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  ministryId String?
+  ministry   Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([tenantId, year, month, category])
+  @@index([ministryId])
 }
 
 model FinanceCategory {
@@ -646,12 +657,17 @@ model Event {
   capacity           Int? // Null = unlimited
   isRegistrationOpen Boolean @default(true)
 
+  ministryId String?
+  ministry   Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   registrations EventRegistration[]
   attendance    AttendanceRecord[]
   rosters       ServiceRoster[]
+
+  @@index([ministryId])
 }
 
 model EventRegistration {
@@ -952,11 +968,16 @@ model Ministry {
   allowRoster Boolean    @default(true)
   sortOrder   Int        @default(0)
 
-  members      MinistryMember[]
-  rosters      ServiceRoster[]
-  recruitments VolunteerRecruitment[]
-  meetings     MinistryMeeting[]
-  smallGroups  SmallGroup[]
+  members          MinistryMember[]
+  rosters          ServiceRoster[]
+  recruitments     VolunteerRecruitment[]
+  meetings         MinistryMeeting[]
+  smallGroups      SmallGroup[]
+  financialRecords FinancialRecord[]
+  budgets          Budget[]
+  events           Event[]
+  documents        Document[]
+  scopedUsers      User[]                 @relation("UserScopedMinistry")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -978,9 +999,12 @@ model MinistryMeeting {
   startTime       String?
   endTime         String?
   location        String?
-  agenda          String?  @db.Text
-  minutes         String?  @db.Text
-  includeSubUnits Boolean  @default(false)
+  agenda            String?   @db.Text
+  minutes           String?   @db.Text
+  includeSubUnits   Boolean   @default(false)
+  facilityId        String?
+  facility          Facility? @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+  facilityBookingId String?
 
   attendances MinistryMeetingAttendance[]
 
@@ -1271,10 +1295,15 @@ model Document {
 
   isPublic Boolean @default(false) // Bisa diakses jemaat umum
 
+  ministryId String?
+  ministry   Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+
   versions DocumentVersion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([ministryId])
 }
 
 model DocumentVersion {
@@ -1447,8 +1476,9 @@ model Facility {
   amenities   String? // comma-separated: "AC, Proyektor, Sound System"
   isActive    Boolean      @default(true)
 
-  bookings     FacilityBooking[]
-  maintenances MaintenanceSchedule[]
+  bookings         FacilityBooking[]
+  maintenances     MaintenanceSchedule[]
+  ministryMeetings MinistryMeeting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

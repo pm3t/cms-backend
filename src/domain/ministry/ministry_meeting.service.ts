@@ -207,6 +207,8 @@ export class MinistryMeetingService {
             agenda?: string;
             minutes?: string;
             includeSubUnits?: boolean;
+            facilityId?: string | null;
+            requestedBy?: string;
         }
     ) {
         const ministry = await prisma.ministry.findFirst({
@@ -215,6 +217,57 @@ export class MinistryMeetingService {
         if (!ministry) throw new Error('Unit pelayanan tidak ditemukan.');
         if (!data.title?.trim()) throw new Error('Judul pertemuan wajib diisi.');
         if (!data.date) throw new Error('Tanggal pertemuan wajib diisi.');
+
+        let facilityId: string | null = data.facilityId?.trim() || null;
+        let facilityBookingId: string | null = null;
+        let locationText = data.location?.trim() || null;
+
+        // Auto-book Facility room if selected
+        if (facilityId) {
+            const facility = await prisma.facility.findFirst({
+                where: { id: facilityId, tenantId },
+            });
+            if (!facility) throw new Error('Ruangan/fasilitas tidak ditemukan.');
+
+            const dateOnly = data.date.slice(0, 10);
+            const startDT = new Date(`${dateOnly}T${data.startTime?.trim() || '09:00'}:00`);
+            const endDT = new Date(`${dateOnly}T${data.endTime?.trim() || '11:00'}:00`);
+            if (endDT <= startDT) {
+                endDT.setTime(startDT.getTime() + 2 * 60 * 60 * 1000);
+            }
+
+            // Conflict check against APPROVED/PENDING bookings
+            const conflict = await prisma.facilityBooking.findFirst({
+                where: {
+                    tenantId,
+                    facilityId,
+                    status: { in: ['APPROVED', 'PENDING'] },
+                    startTime: { lt: endDT },
+                    endTime: { gt: startDT },
+                },
+            });
+            if (conflict) {
+                throw new Error(
+                    `Ruangan "${facility.name}" sudah dibooking pada jam tersebut (${conflict.purpose}).`
+                );
+            }
+
+            const booking = await prisma.facilityBooking.create({
+                data: {
+                    tenantId,
+                    facilityId,
+                    requestedBy: data.requestedBy || ministry.name,
+                    purpose: `[${ministry.name}] ${data.title.trim()}`,
+                    description: data.agenda?.trim() || null,
+                    startTime: startDT,
+                    endTime: endDT,
+                    status: 'APPROVED',
+                    notes: 'Otomatis dibooking dari jadwal Pertemuan Unit Pelayanan',
+                },
+            });
+            facilityBookingId = booking.id;
+            if (!locationText) locationText = facility.name;
+        }
 
         return prisma.ministryMeeting.create({
             data: {
@@ -225,15 +278,68 @@ export class MinistryMeetingService {
                 date: new Date(data.date),
                 startTime: data.startTime?.trim() || null,
                 endTime: data.endTime?.trim() || null,
-                location: data.location?.trim() || null,
+                location: locationText,
                 agenda: data.agenda?.trim() || null,
                 minutes: data.minutes?.trim() || null,
                 includeSubUnits: Boolean(data.includeSubUnits),
+                facilityId,
+                facilityBookingId,
             },
             include: {
                 ministry: { select: { id: true, name: true, unitType: true } },
+                facility: { select: { id: true, name: true, location: true } },
             },
         });
+    }
+
+    /**
+     * Returns deduplicated contacts (members with phone/email) for a ministry unit
+     * (+ optional subtree & leaders-only filter) for targeted Broadcast/Communication.
+     */
+    static async getUnitContacts(
+        tenantId: string,
+        ministryId: string,
+        options?: { includeSubUnits?: boolean; leadersOnly?: boolean }
+    ) {
+        const targetIds = options?.includeSubUnits
+            ? await this.getSubtreeIds(tenantId, ministryId)
+            : [ministryId];
+
+        const memberships = await prisma.ministryMember.findMany({
+            where: {
+                ministryId: { in: targetIds },
+                ministry: { tenantId },
+                ...(options?.leadersOnly ? { role: { in: ['KETUA', 'WAKIL', 'LEADER'] } } : {}),
+            },
+            include: {
+                ministry: { select: { id: true, name: true } },
+                member: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        phone: true,
+                        email: true,
+                    },
+                },
+            },
+        });
+
+        const contactMap = new Map<string, any>();
+        memberships.forEach((ms) => {
+            if (!contactMap.has(ms.memberId)) {
+                contactMap.set(ms.memberId, {
+                    memberId: ms.memberId,
+                    name: `${ms.member.firstName} ${ms.member.lastName || ''}`.trim(),
+                    phone: ms.member.phone,
+                    email: ms.member.email,
+                    unitName: ms.ministry.name,
+                    role: ms.role,
+                });
+            }
+        });
+
+        return Array.from(contactMap.values());
     }
 
     static async updateMeeting(

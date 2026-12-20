@@ -40,12 +40,13 @@ export const documentController = {
 
   async getDocuments(req: any, res: Response, _next: NextFunction) {
     try {
-      const { category, search } = req.query;
+      const { category, search, ministryId } = req.query;
       const filters: any = {};
       if (category && Object.values(DocumentCategory).includes(category as DocumentCategory)) {
         filters.category = category as DocumentCategory;
       }
       if (search) filters.search = String(search);
+      if (ministryId) filters.ministryId = String(ministryId);
 
       const records = await documentService.list(req.user.tenantId, filters);
       res.json(records);

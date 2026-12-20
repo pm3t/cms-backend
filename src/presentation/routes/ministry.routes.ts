@@ -51,6 +51,7 @@ router.delete('/skills/members/:memberId/:skillId', MinistryController.removeSki
 router.get('/talents/:skillId', MinistryController.searchTalents);
 
 // Wildcard routes (must be placed at the end to avoid matching static endpoints)
+router.get('/:id/contacts', MinistryController.getUnitContacts);
 router.get('/:id', MinistryController.getMinistryDetails);
 router.patch('/:id/members/:memberId', MinistryController.updateMemberRole);
 router.delete('/:id/members/:memberId', MinistryController.removeMember);

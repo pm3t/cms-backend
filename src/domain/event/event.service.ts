@@ -15,7 +15,8 @@ export const createEventSchema = z.object({
     endDate: z.string().datetime(),
     location: z.string().optional(),
     capacity: z.number().nullable().optional(),
-    isRegistrationOpen: z.boolean().default(true)
+    isRegistrationOpen: z.boolean().default(true),
+    ministryId: z.string().uuid().optional().nullable()
 });
 
 export const eventRegistrationSchema = z.object({
@@ -43,7 +44,8 @@ export class EventService {
                 endDate: new Date(validated.endDate),
                 location: validated.location,
                 capacity: validated.capacity,
-                isRegistrationOpen: validated.isRegistrationOpen
+                isRegistrationOpen: validated.isRegistrationOpen,
+                ministryId: validated.ministryId || null
             }
         });
     }
@@ -60,20 +62,25 @@ export class EventService {
                 endDate: new Date(validated.endDate),
                 location: validated.location,
                 capacity: validated.capacity,
-                isRegistrationOpen: validated.isRegistrationOpen
+                isRegistrationOpen: validated.isRegistrationOpen,
+                ministryId: validated.ministryId !== undefined ? (validated.ministryId || null) : undefined
             }
         });
     }
 
-    async getEvents(tenantId: string, includeClosed: boolean = true) {
+    async getEvents(tenantId: string, includeClosed: boolean = true, ministryId?: string) {
         const whereClause: any = { tenantId };
         if (!includeClosed) {
             whereClause.endDate = { gte: new Date() };
+        }
+        if (ministryId) {
+            whereClause.ministryId = ministryId;
         }
         return prisma.event.findMany({
             where: whereClause,
             orderBy: { startDate: 'asc' },
             include: {
+                ministry: { select: { id: true, name: true, unitType: true } },
                 _count: {
                     select: { registrations: true }
                 }

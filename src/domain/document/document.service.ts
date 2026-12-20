@@ -25,6 +25,7 @@ export const createDocumentSchema = z.object({
   }),
   // FormData sends booleans as strings 'true'/'false' — coerce to boolean
   isPublic: z.union([z.boolean(), z.string().transform((v) => v === 'true')]).default(false),
+  ministryId: z.string().optional().nullable().transform((v) => (!v || v === 'null' || v === 'undefined' || v.trim() === '' ? null : v.trim())),
 });
 
 export const createCertificateSchema = z.object({
@@ -99,11 +100,15 @@ function deleteFileIfExists(fileUrl: string | null | undefined) {
 // ===================================================
 
 export class DocumentService {
-  async list(tenantId: string, filters?: { category?: DocumentCategory; search?: string }) {
+  async list(tenantId: string, filters?: { category?: DocumentCategory; search?: string; ministryId?: string }) {
     const where: any = { tenantId };
 
     if (filters?.category) {
       where.category = filters.category;
+    }
+
+    if (filters?.ministryId) {
+      where.ministryId = filters.ministryId;
     }
 
     if (filters?.search) {
@@ -117,6 +122,7 @@ export class DocumentService {
     return prisma.document.findMany({
       where,
       include: {
+        ministry: { select: { id: true, name: true, unitType: true } },
         versions: {
           orderBy: { version: 'desc' },
           take: 5, // latest 5 versions in list
@@ -158,6 +164,7 @@ export class DocumentService {
       description: parsed.description || null,
       tags: parsed.tags || null,
       speaker: parsed.speaker || null,
+      ministryId: parsed.ministryId || null,
       tenantId,
       currentVersion: 1,
     };

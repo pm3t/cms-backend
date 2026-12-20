@@ -13,7 +13,8 @@ export const financeController = {
                 type: req.query.type as TransactionType,
                 month: req.query.month as string,
                 startDate: req.query.startDate as string,
-                endDate: req.query.endDate as string
+                endDate: req.query.endDate as string,
+                ministryId: req.query.ministryId as string | undefined
             };
             const result = await financeService.listTransactions(req.user.tenantId, filters);
             res.json(result);
@@ -57,6 +58,16 @@ export const financeController = {
                 endDate: req.query.endDate as string
             };
             const result = await financeService.getSummary(req.user.tenantId, filters);
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async reportByMinistry(req: any, res: Response) {
+        try {
+            const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+            const result = await financeService.getReportByMinistry(req.user.tenantId, year);
             res.json(result);
         } catch (error: any) {
             res.status(400).json({ error: error.message });

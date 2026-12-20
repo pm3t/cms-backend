@@ -13,17 +13,22 @@ export const transactionSchema = z.object({
     memberId: z.string().uuid().optional().nullable(),
     projectId: z.string().uuid().optional().nullable(),
     pledgeId: z.string().uuid().optional().nullable(),
+    ministryId: z.string().uuid().optional().nullable(),
     paymentStatus: z.enum(['PENDING', 'COMPLETED', 'FAILED']).default('COMPLETED'),
     paymentMethod: z.string().optional(),
     externalId: z.string().optional()
 });
 
 export class FinanceService {
-    async listTransactions(tenantId: string, filters?: { type?: TransactionType, month?: string, startDate?: string, endDate?: string }) {
+    async listTransactions(tenantId: string, filters?: { type?: TransactionType, month?: string, startDate?: string, endDate?: string, ministryId?: string }) {
         const whereClause: any = { tenantId };
 
         if (filters?.type) {
             whereClause.type = filters.type;
+        }
+
+        if (filters?.ministryId) {
+            whereClause.ministryId = filters.ministryId;
         }
 
         if (filters?.startDate || filters?.endDate) {
@@ -46,7 +51,10 @@ export class FinanceService {
 
         return prisma.financialRecord.findMany({
             where: whereClause,
-            include: { member: { select: { firstName: true, lastName: true } } },
+            include: {
+                member: { select: { firstName: true, lastName: true } },
+                ministry: { select: { id: true, name: true, unitType: true } }
+            },
             orderBy: { date: 'desc' }
         });
     }
@@ -75,6 +83,7 @@ export class FinanceService {
                 memberId: parsed.memberId || null,
                 projectId: parsed.projectId || null,
                 pledgeId: parsed.pledgeId || null,
+                ministryId: parsed.ministryId || null,
                 date: parsed.date ? new Date(parsed.date) : new Date(),
                 receiptCode
             }
@@ -113,6 +122,66 @@ export class FinanceService {
         if (!trx || trx.tenantId !== tenantId) throw new Error('Transaction not found');
 
         return prisma.financialRecord.delete({ where: { id } });
+    }
+
+    async getReportByMinistry(tenantId: string, year: number) {
+        const startDate = new Date(year, 0, 1);
+        const endDate = new Date(year, 11, 31, 23, 59, 59, 999);
+
+        const [ministries, records, budgets] = await Promise.all([
+            prisma.ministry.findMany({
+                where: { tenantId },
+                select: { id: true, name: true, unitType: true, parentId: true },
+                orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+            }),
+            prisma.financialRecord.findMany({
+                where: {
+                    tenantId,
+                    paymentStatus: 'COMPLETED',
+                    date: { gte: startDate, lte: endDate },
+                    ministryId: { not: null },
+                },
+                select: { ministryId: true, type: true, amount: true },
+            }),
+            prisma.budget.findMany({
+                where: { tenantId, year, ministryId: { not: null } },
+                select: { ministryId: true, amount: true },
+            }),
+        ]);
+
+        const map = new Map<string, { ministryId: string; name: string; unitType: string; budgeted: number; income: number; expense: number }>();
+        ministries.forEach((m) => {
+            map.set(m.id, {
+                ministryId: m.id,
+                name: m.name,
+                unitType: m.unitType,
+                budgeted: 0,
+                income: 0,
+                expense: 0,
+            });
+        });
+
+        budgets.forEach((b) => {
+            if (b.ministryId && map.has(b.ministryId)) {
+                map.get(b.ministryId)!.budgeted += b.amount;
+            }
+        });
+
+        records.forEach((r) => {
+            if (r.ministryId && map.has(r.ministryId)) {
+                const entry = map.get(r.ministryId)!;
+                if (r.type === 'EXPENSE') entry.expense += r.amount;
+                else entry.income += r.amount;
+            }
+        });
+
+        return Array.from(map.values())
+            .filter((item) => item.budgeted > 0 || item.income > 0 || item.expense > 0)
+            .map((item) => ({
+                ...item,
+                remaining: item.budgeted - item.expense,
+                utilizationPct: item.budgeted > 0 ? Math.round((item.expense / item.budgeted) * 100) : 0,
+            }));
     }
 
     async getSummary(tenantId: string, filters?: { startDate?: string, endDate?: string }) {
