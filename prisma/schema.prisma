@@ -65,6 +65,7 @@ model Tenant {
   invoices      Invoice[]
 
   ministries          Ministry[]
+  ministryMeetings    MinistryMeeting[]
   pastoralVisitations PastoralVisitation[]
   counselingRecords   CounselingRecord[]
   prayerRequests      PrayerRequest[]
@@ -336,7 +337,9 @@ model Member {
   smallGroupMemberships SmallGroupMember[]
   smallGroupAttendances SmallGroupAttendance[]
 
-  ministryMemberships    MinistryMember[]
+  ministryMemberships        MinistryMember[]
+  ledMinistries              Ministry[]                  @relation("MinistryLeader")
+  ministryMeetingAttendances MinistryMeetingAttendance[]
   skills                 MemberSkill[]
   volunteerApplications  VolunteerApplication[]
   servicePositions       ServicePosition[]
@@ -933,12 +936,72 @@ model Ministry {
   name        String
   description String? @db.Text
 
+  // Hierarchy & Org Structure
+  parentId    String?
+  parent      Ministry?  @relation("MinistryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Ministry[] @relation("MinistryHierarchy")
+  unitType    String     @default("TEAM") // PASTORAL, COUNCIL, DIVISION, DEPARTMENT, TEAM
+  leaderId    String?
+  leader      Member?    @relation("MinistryLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  allowRoster Boolean    @default(true)
+  sortOrder   Int        @default(0)
+
   members      MinistryMember[]
   rosters      ServiceRoster[]
   recruitments VolunteerRecruitment[]
+  meetings     MinistryMeeting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([parentId])
+}
+
+model MinistryMeeting {
+  id         String   @id @default(uuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ministryId String
+  ministry   Ministry @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+
+  title           String
+  meetingType     String   @default("RAPAT") // RAPAT, LATIHAN, DOA, PEMBINAAN, EVALUASI, LAINNYA
+  date            DateTime
+  startTime       String?
+  endTime         String?
+  location        String?
+  agenda          String?  @db.Text
+  minutes         String?  @db.Text
+  includeSubUnits Boolean  @default(false)
+
+  attendances MinistryMeetingAttendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([ministryId])
+  @@index([date])
+}
+
+model MinistryMeetingAttendance {
+  id        String          @id @default(uuid())
+  meetingId String
+  meeting   MinistryMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  status      String    @default("PRESENT") // PRESENT, LATE, EXCUSED, ABSENT
+  checkInTime DateTime?
+  notes       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([meetingId, memberId])
+  @@index([meetingId])
+  @@index([memberId])
 }
 
 model MinistryMember {

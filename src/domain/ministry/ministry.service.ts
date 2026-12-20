@@ -1,39 +1,226 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../prisma';
 
-const prisma = new PrismaClient();
+export interface MinistryInput {
+    name?: string;
+    description?: string | null;
+    parentId?: string | null;
+    unitType?: string;
+    leaderId?: string | null;
+    allowRoster?: boolean;
+    sortOrder?: number;
+}
 
 export class MinistryService {
-    // --- Ministry Management ---
-    static async listMinistries(tenantId: string) {
+    // --- Ministry Management & Org Tree ---
+    static async listMinistries(tenantId: string, options?: { rosterOnly?: boolean }) {
+        const where: any = { tenantId };
+        if (options?.rosterOnly) {
+            where.allowRoster = true;
+        }
+
         return prisma.ministry.findMany({
+            where,
+            include: {
+                leader: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        photoUrl: true,
+                        phone: true,
+                        email: true,
+                    },
+                },
+                parent: {
+                    select: {
+                        id: true,
+                        name: true,
+                        unitType: true,
+                    },
+                },
+                _count: {
+                    select: {
+                        members: true,
+                        children: true,
+                        meetings: true,
+                    },
+                },
+            },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+    }
+
+    static async getOrgTree(tenantId: string) {
+        const all = await prisma.ministry.findMany({
             where: { tenantId },
             include: {
+                leader: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        photoUrl: true,
+                        phone: true,
+                        email: true,
+                    },
+                },
+                members: {
+                    include: {
+                        member: {
+                            select: {
+                                id: true,
+                                firstName: true,
+                                lastName: true,
+                                photoUrl: true,
+                                phone: true,
+                                email: true,
+                                category: true,
+                            },
+                        },
+                    },
+                    orderBy: { joinedAt: 'asc' },
+                },
                 _count: {
-                    select: { members: true }
-                }
+                    select: {
+                        members: true,
+                        children: true,
+                        meetings: true,
+                    },
+                },
+            },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+
+        const nodeMap = new Map<string, any>();
+        all.forEach((m) => {
+            nodeMap.set(m.id, { ...m, children: [] as any[] });
+        });
+
+        const roots: any[] = [];
+        all.forEach((m) => {
+            const node = nodeMap.get(m.id);
+            if (m.parentId && nodeMap.has(m.parentId)) {
+                nodeMap.get(m.parentId).children.push(node);
+            } else {
+                roots.push(node);
             }
         });
+
+        return { roots, flat: all };
     }
 
-    static async createMinistry(tenantId: string, data: { name: string, description?: string }) {
-        return prisma.ministry.create({
-            data: { ...data, tenantId }
+    static async createMinistry(tenantId: string, data: MinistryInput & { name: string }) {
+        const name = data.name?.trim();
+        if (!name) throw new Error('Nama unit pelayanan wajib diisi.');
+
+        let parentId: string | null = data.parentId || null;
+        if (parentId) {
+            const parent = await prisma.ministry.findFirst({ where: { id: parentId, tenantId } });
+            if (!parent) throw new Error('Unit induk tidak ditemukan.');
+        }
+
+        const leaderId: string | null = data.leaderId || null;
+
+        const created = await prisma.ministry.create({
+            data: {
+                tenantId,
+                name,
+                description: data.description?.trim() || null,
+                parentId,
+                unitType: data.unitType || 'TEAM',
+                leaderId,
+                allowRoster: data.allowRoster !== undefined ? Boolean(data.allowRoster) : true,
+                sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : 0,
+            },
+            include: {
+                leader: {
+                    select: { id: true, firstName: true, lastName: true, photoUrl: true, phone: true },
+                },
+            },
         });
+
+        // Automatically ensure the Penanggung Jawab is registered in MinistryMember as KETUA
+        if (leaderId) {
+            await prisma.ministryMember.upsert({
+                where: { ministryId_memberId: { ministryId: created.id, memberId: leaderId } },
+                create: { ministryId: created.id, memberId: leaderId, role: 'KETUA' },
+                update: {},
+            });
+        }
+
+        return created;
     }
 
-    static async updateMinistry(tenantId: string, id: string, data: { name: string, description?: string }) {
+    static async updateMinistry(tenantId: string, id: string, data: MinistryInput) {
         const ministry = await prisma.ministry.findFirst({ where: { id, tenantId } });
-        if (!ministry) throw new Error('Ministry not found');
+        if (!ministry) throw new Error('Unit pelayanan tidak ditemukan.');
 
-        return prisma.ministry.update({
+        let nextParentId = data.parentId !== undefined ? (data.parentId || null) : ministry.parentId;
+        if (nextParentId) {
+            if (nextParentId === id) {
+                throw new Error('Unit tidak dapat menjadi induk dari dirinya sendiri.');
+            }
+            // Cycle detection: walk ancestors of nextParentId
+            const allUnits = await prisma.ministry.findMany({
+                where: { tenantId },
+                select: { id: true, parentId: true },
+            });
+            const parentLookup = new Map(allUnits.map((u) => [u.id, u.parentId]));
+            if (!parentLookup.has(nextParentId)) {
+                throw new Error('Unit induk tidak ditemukan.');
+            }
+            let cursor: string | null | undefined = nextParentId;
+            const visited = new Set<string>();
+            while (cursor) {
+                if (cursor === id) {
+                    throw new Error('Tidak dapat memindahkan unit ke bawah cabangnya sendiri.');
+                }
+                if (visited.has(cursor)) break;
+                visited.add(cursor);
+                cursor = parentLookup.get(cursor);
+            }
+        }
+
+        const nextLeaderId = data.leaderId !== undefined ? (data.leaderId || null) : ministry.leaderId;
+
+        const updated = await prisma.ministry.update({
             where: { id },
-            data
+            data: {
+                name: data.name !== undefined ? data.name.trim() : ministry.name,
+                description: data.description !== undefined ? (data.description?.trim() || null) : ministry.description,
+                parentId: nextParentId,
+                unitType: data.unitType !== undefined ? data.unitType : ministry.unitType,
+                leaderId: nextLeaderId,
+                allowRoster: data.allowRoster !== undefined ? Boolean(data.allowRoster) : ministry.allowRoster,
+                sortOrder: data.sortOrder !== undefined ? Number(data.sortOrder) : ministry.sortOrder,
+            },
+            include: {
+                leader: {
+                    select: { id: true, firstName: true, lastName: true, photoUrl: true, phone: true },
+                },
+            },
         });
+
+        if (nextLeaderId) {
+            await prisma.ministryMember.upsert({
+                where: { ministryId_memberId: { ministryId: id, memberId: nextLeaderId } },
+                create: { ministryId: id, memberId: nextLeaderId, role: 'KETUA' },
+                update: {},
+            });
+        }
+
+        return updated;
     }
 
     static async deleteMinistry(tenantId: string, id: string) {
         const ministry = await prisma.ministry.findFirst({ where: { id, tenantId } });
         if (!ministry) throw new Error('Ministry not found');
+
+        // Re-attach direct children to the deleted unit's parent so no sub-units are orphaned unexpectedly
+        await prisma.ministry.updateMany({
+            where: { tenantId, parentId: id },
+            data: { parentId: ministry.parentId },
+        });
 
         return prisma.ministry.delete({ where: { id } });
     }
@@ -42,8 +229,19 @@ export class MinistryService {
         return prisma.ministry.findFirst({
             where: { id, tenantId },
             include: {
+                leader: {
+                    select: { id: true, firstName: true, lastName: true, photoUrl: true, phone: true, email: true },
+                },
+                parent: {
+                    select: { id: true, name: true, unitType: true },
+                },
+                children: {
+                    select: { id: true, name: true, unitType: true },
+                    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                },
                 members: {
-                    include: { member: true }
+                    include: { member: true },
+                    orderBy: { joinedAt: 'asc' },
                 },
                 recruitments: true,
                 rosters: {
@@ -58,17 +256,29 @@ export class MinistryService {
     }
 
     static async addMemberToMinistry(tenantId: string, ministryId: string, memberId: string, role: string) {
-        // Verify ministry belongs to tenant
         const ministry = await prisma.ministry.findFirst({ where: { id: ministryId, tenantId } });
-        if (!ministry) throw new Error('Ministry not found');
+        if (!ministry) throw new Error('Unit pelayanan tidak ditemukan.');
 
-        return prisma.ministryMember.create({
-            data: { ministryId, memberId, role }
+        return prisma.ministryMember.upsert({
+            where: { ministryId_memberId: { ministryId, memberId } },
+            create: { ministryId, memberId, role: role || 'ANGGOTA' },
+            update: { role: role || 'ANGGOTA' },
+            include: { member: true },
+        });
+    }
+
+    static async updateMemberRole(tenantId: string, ministryId: string, memberId: string, role: string) {
+        const ministry = await prisma.ministry.findFirst({ where: { id: ministryId, tenantId } });
+        if (!ministry) throw new Error('Unit pelayanan tidak ditemukan.');
+
+        return prisma.ministryMember.update({
+            where: { ministryId_memberId: { ministryId, memberId } },
+            data: { role },
+            include: { member: true },
         });
     }
 
     static async removeMemberFromMinistry(tenantId: string, ministryId: string, memberId: string) {
-        // Verify ministry belongs to tenant
         const ministry = await prisma.ministry.findFirst({ where: { id: ministryId, tenantId } });
         if (!ministry) throw new Error('Ministry not found');
 

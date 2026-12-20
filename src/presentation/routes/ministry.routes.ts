@@ -10,12 +10,22 @@ router.use(authenticateJWT);
 router.use(SubscriptionGate);
 router.use(FeatureGate('ministry_management'));
 
-// Ministry Groups
+// Ministry Groups & Org Tree
 router.get('/', MinistryController.getMinistries);
+router.get('/org-tree', MinistryController.getOrgTree);
 router.post('/', MinistryController.createMinistry);
 router.put('/:id', MinistryController.updateMinistry);
 router.delete('/:id', MinistryController.deleteMinistry);
 router.post('/members', MinistryController.addMember);
+
+// Ministry Meetings & Worker Attendance Monitoring
+router.get('/meetings', MinistryController.listMeetings);
+router.get('/meetings/analytics', MinistryController.getAttendanceAnalytics);
+router.post('/meetings', MinistryController.createMeeting);
+router.get('/meetings/:meetingId', MinistryController.getMeetingDetail);
+router.put('/meetings/:meetingId', MinistryController.updateMeeting);
+router.delete('/meetings/:meetingId', MinistryController.deleteMeeting);
+router.post('/meetings/:meetingId/attendance', MinistryController.saveMeetingAttendances);
 
 // Volunteer Recruitment
 router.get('/volunteer', MinistryController.getRecruitments);
@@ -42,6 +52,7 @@ router.get('/talents/:skillId', MinistryController.searchTalents);
 
 // Wildcard routes (must be placed at the end to avoid matching static endpoints)
 router.get('/:id', MinistryController.getMinistryDetails);
+router.patch('/:id/members/:memberId', MinistryController.updateMemberRole);
 router.delete('/:id/members/:memberId', MinistryController.removeMember);
 
 export default router;
