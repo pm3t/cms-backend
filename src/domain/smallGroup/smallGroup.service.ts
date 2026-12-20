@@ -7,7 +7,8 @@ export const createGroupSchema = z.object({
     description: z.string().optional(),
     type: z.nativeEnum(GroupType).optional(),
     meetingSchedule: z.string().optional(),
-    location: z.string().optional()
+    location: z.string().optional(),
+    ministryId: z.string().nullable().optional()
 });
 
 export const addMemberSchema = z.object({
@@ -34,8 +35,11 @@ export class SmallGroupService {
         return prisma.smallGroup.findMany({
             where: { tenantId },
             include: {
+                ministry: {
+                    select: { id: true, name: true, unitType: true }
+                },
                 _count: {
-                    select: { members: true }
+                    select: { members: true, meetings: true }
                 }
             },
             orderBy: { name: 'asc' }
@@ -46,6 +50,9 @@ export class SmallGroupService {
         const group = await prisma.smallGroup.findUnique({
             where: { id: groupId },
             include: {
+                ministry: {
+                    select: { id: true, name: true, unitType: true }
+                },
                 members: {
                     include: { member: true }
                 },
@@ -61,10 +68,19 @@ export class SmallGroupService {
 
     async createGroup(tenantId: string, data: any) {
         const parsed = createGroupSchema.parse(data);
+        const ministryId = parsed.ministryId ? parsed.ministryId.trim() || null : null;
+        if (ministryId) {
+            const unit = await prisma.ministry.findFirst({ where: { id: ministryId, tenantId } });
+            if (!unit) throw new Error('Unit induk tidak ditemukan.');
+        }
         return prisma.smallGroup.create({
             data: {
                 ...parsed,
+                ministryId,
                 tenantId
+            },
+            include: {
+                ministry: { select: { id: true, name: true, unitType: true } }
             }
         });
     }
@@ -72,9 +88,21 @@ export class SmallGroupService {
     async updateGroup(tenantId: string, groupId: string, data: any) {
         await this.getGroup(tenantId, groupId);
         const parsed = createGroupSchema.partial().parse(data);
+        const updateData: any = { ...parsed };
+        if (parsed.ministryId !== undefined) {
+            const ministryId = parsed.ministryId ? parsed.ministryId.trim() || null : null;
+            if (ministryId) {
+                const unit = await prisma.ministry.findFirst({ where: { id: ministryId, tenantId } });
+                if (!unit) throw new Error('Unit induk tidak ditemukan.');
+            }
+            updateData.ministryId = ministryId;
+        }
         return prisma.smallGroup.update({
             where: { id: groupId },
-            data: parsed
+            data: updateData,
+            include: {
+                ministry: { select: { id: true, name: true, unitType: true } }
+            }
         });
     }
 

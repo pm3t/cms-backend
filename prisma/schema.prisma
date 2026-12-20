@@ -757,12 +757,18 @@ model SmallGroup {
   meetingSchedule String? // e.g. "Every Friday 19:00"
   location        String?
 
+  // Optional parent unit in church org hierarchy (e.g. Bidang Komsel / Koordinator Wilayah)
+  ministryId String?
+  ministry   Ministry? @relation(fields: [ministryId], references: [id], onDelete: SetNull)
+
   members      SmallGroupMember[]
   meetings     SmallGroupMeeting[]
   joinRequests SmallGroupJoinRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([ministryId])
 }
 
 model SmallGroupMember {
@@ -950,6 +956,7 @@ model Ministry {
   rosters      ServiceRoster[]
   recruitments VolunteerRecruitment[]
   meetings     MinistryMeeting[]
+  smallGroups  SmallGroup[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

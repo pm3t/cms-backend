@@ -80,11 +80,28 @@ export class MinistryService {
                     },
                     orderBy: { joinedAt: 'asc' },
                 },
+                smallGroups: {
+                    select: {
+                        id: true,
+                        name: true,
+                        type: true,
+                        meetingSchedule: true,
+                        location: true,
+                        _count: {
+                            select: {
+                                members: true,
+                                meetings: true,
+                            },
+                        },
+                    },
+                    orderBy: { name: 'asc' },
+                },
                 _count: {
                     select: {
                         members: true,
                         children: true,
                         meetings: true,
+                        smallGroups: true,
                     },
                 },
             },
