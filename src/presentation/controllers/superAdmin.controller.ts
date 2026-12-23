@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { SuperAdminService } from '../../domain/superAdmin/superAdmin.service';
+import { tenantDataUtilityService } from '../../domain/superAdmin/tenantDataUtility.service';
 
 const superAdminService = new SuperAdminService();
 
@@ -113,6 +114,50 @@ export const superAdminController = {
                 console.error('Error during database backup streaming:', error);
                 res.end();
             }
+        }
+    },
+
+    async exportTenantBackup(req: Request, res: Response) {
+        try {
+            const tenantId = req.params.id as string;
+            const snapshot = await tenantDataUtilityService.exportTenantBackup(tenantId);
+            const dateStr = new Date().toISOString().slice(0, 10);
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="eklesia-tenant-${tenantId}-${dateStr}.json"`
+            );
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.send(JSON.stringify(snapshot, null, 2));
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async restoreTenantBackup(req: Request, res: Response) {
+        try {
+            const tenantId = req.params.id as string;
+            const { snapshot, scopes } = req.body;
+            if (!snapshot) {
+                return res.status(400).json({ error: 'File snapshot JSON wajib disertakan.' });
+            }
+            const result = await tenantDataUtilityService.restoreTenantBackup(tenantId, snapshot, scopes || {});
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
+        }
+    },
+
+    async copyTenantData(req: Request, res: Response) {
+        try {
+            const { sourceTenantId, targetTenantId, scopes } = req.body;
+            const result = await tenantDataUtilityService.copyTenantData(
+                sourceTenantId,
+                targetTenantId,
+                scopes || {}
+            );
+            res.json(result);
+        } catch (error: any) {
+            res.status(400).json({ error: error.message });
         }
     }
 };

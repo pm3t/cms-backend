@@ -25,7 +25,10 @@ router.patch('/tenants/:id/plan', superAdminController.changeTenantPlanDirectly)
 // Plans
 router.get('/plans', superAdminController.listPlans);
 
-// Database Backup
+// Database Backup & Tenant Data Utility
 router.get('/backup-db', superAdminController.backupDatabase);
+router.post('/tenants/copy', superAdminController.copyTenantData);
+router.get('/tenants/:id/backup', superAdminController.exportTenantBackup);
+router.post('/tenants/:id/restore', superAdminController.restoreTenantBackup);
 
 export default router;
