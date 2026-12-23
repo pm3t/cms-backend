@@ -17,6 +17,9 @@ export interface TenantBackupSnapshot {
     counts: Record<string, number>;
   };
   data: {
+    tenantProfile?: any;
+    branches?: any[];
+    digitalConfig?: any;
     rayons: any[];
     financeCategories: any[];
     skills: any[];
@@ -29,6 +32,7 @@ export interface TenantBackupSnapshot {
     families: any[];
     members: any[];
     sacraments: any[];
+    emergencyContacts?: any[];
     memberSkills: any[];
     ministryMembers: any[];
     smallGroups: any[];
@@ -41,14 +45,34 @@ export interface TenantBackupSnapshot {
     financialRecords: any[];
     events: any[];
     eventRegistrations: any[];
+    attendanceRecords?: any[];
+    serviceRosters?: any[];
+    servicePositions?: any[];
+    volunteerRecruitments?: any[];
+    volunteerApplications?: any[];
     ministryMeetings: any[];
     ministryMeetingAttendances: any[];
     smallGroupMeetings: any[];
     smallGroupAttendances: any[];
     pastoralVisitations: any[];
+    counselingRecords?: any[];
+    crisisRecords?: any[];
     prayerRequests: any[];
     documents: any[];
+    documentVersions?: any[];
+    certificates?: any[];
+    sacramentRequests?: any[];
     facilityBookings: any[];
+    maintenanceSchedules?: any[];
+    utilityRecords?: any[];
+    equipmentLogs?: any[];
+    announcements?: any[];
+    newsletters?: any[];
+    bulletins?: any[];
+    sermons?: any[];
+    dailyDevotions?: any[];
+    bibleReadingPlans?: any[];
+    bibleReadingPlanDays?: any[];
     roles: any[];
     users: any[];
   };
@@ -61,13 +85,24 @@ export class TenantDataUtilityService {
   async exportTenantBackup(tenantId: string): Promise<TenantBackupSnapshot> {
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+        email: true,
+        logoUrl: true,
+        latitude: true,
+        longitude: true,
+      },
     });
     if (!tenant) {
       throw new Error(`Tenant "${tenantId}" tidak ditemukan.`);
     }
 
     const [
+      branches,
+      digitalConfig,
       rayons,
       financeCategories,
       skills,
@@ -80,6 +115,7 @@ export class TenantDataUtilityService {
       families,
       members,
       sacraments,
+      emergencyContacts,
       memberSkills,
       ministryMembers,
       smallGroups,
@@ -92,17 +128,39 @@ export class TenantDataUtilityService {
       financialRecords,
       events,
       eventRegistrations,
+      attendanceRecords,
+      serviceRosters,
+      servicePositions,
+      volunteerRecruitments,
+      volunteerApplications,
       ministryMeetings,
       ministryMeetingAttendances,
       smallGroupMeetings,
       smallGroupAttendances,
       pastoralVisitations,
+      counselingRecords,
+      crisisRecords,
       prayerRequests,
       documents,
+      documentVersions,
+      certificates,
+      sacramentRequests,
       facilityBookings,
+      maintenanceSchedules,
+      utilityRecords,
+      equipmentLogs,
+      announcements,
+      newsletters,
+      bulletins,
+      sermons,
+      dailyDevotions,
+      bibleReadingPlans,
+      bibleReadingPlanDays,
       roles,
       users,
     ] = await Promise.all([
+      prisma.branch.findMany({ where: { tenantId } }),
+      prisma.digitalConfig.findUnique({ where: { tenantId } }),
       prisma.rayon.findMany({ where: { tenantId } }),
       prisma.financeCategory.findMany({ where: { tenantId } }),
       prisma.skill.findMany({ where: { tenantId } }),
@@ -115,6 +173,7 @@ export class TenantDataUtilityService {
       prisma.family.findMany({ where: { tenantId } }),
       prisma.member.findMany({ where: { tenantId } }),
       prisma.sacramentRecord.findMany({ where: { member: { tenantId } } }),
+      prisma.emergencyContact.findMany({ where: { tenantId } }),
       prisma.memberSkill.findMany({ where: { member: { tenantId } } }),
       prisma.ministryMember.findMany({ where: { ministry: { tenantId } } }),
       prisma.smallGroup.findMany({ where: { tenantId } }),
@@ -127,14 +186,34 @@ export class TenantDataUtilityService {
       prisma.financialRecord.findMany({ where: { tenantId } }),
       prisma.event.findMany({ where: { tenantId } }),
       prisma.eventRegistration.findMany({ where: { event: { tenantId } } }),
+      prisma.attendanceRecord.findMany({ where: { tenantId } }),
+      prisma.serviceRoster.findMany({ where: { ministry: { tenantId } } }),
+      prisma.servicePosition.findMany({ where: { roster: { ministry: { tenantId } } } }),
+      prisma.volunteerRecruitment.findMany({ where: { ministry: { tenantId } } }),
+      prisma.volunteerApplication.findMany({ where: { recruitment: { ministry: { tenantId } } } }),
       prisma.ministryMeeting.findMany({ where: { tenantId } }),
       prisma.ministryMeetingAttendance.findMany({ where: { meeting: { tenantId } } }),
       prisma.smallGroupMeeting.findMany({ where: { group: { tenantId } } }),
       prisma.smallGroupAttendance.findMany({ where: { meeting: { group: { tenantId } } } }),
       prisma.pastoralVisitation.findMany({ where: { tenantId } }),
+      prisma.counselingRecord.findMany({ where: { tenantId } }),
+      prisma.crisisRecord.findMany({ where: { tenantId } }),
       prisma.prayerRequest.findMany({ where: { tenantId } }),
       prisma.document.findMany({ where: { tenantId } }),
+      prisma.documentVersion.findMany({ where: { document: { tenantId } } }),
+      prisma.certificate.findMany({ where: { tenantId } }),
+      prisma.sacramentRequest.findMany({ where: { tenantId } }),
       prisma.facilityBooking.findMany({ where: { tenantId } }),
+      prisma.maintenanceSchedule.findMany({ where: { tenantId } }),
+      prisma.utilityRecord.findMany({ where: { tenantId } }),
+      prisma.equipmentLog.findMany({ where: { equipment: { tenantId } } }),
+      prisma.announcement.findMany({ where: { tenantId } }),
+      prisma.newsletter.findMany({ where: { tenantId } }),
+      prisma.bulletin.findMany({ where: { tenantId } }),
+      prisma.sermon.findMany({ where: { tenantId } }),
+      prisma.dailyDevotion.findMany({ where: { tenantId } }),
+      prisma.bibleReadingPlan.findMany({ where: { tenantId } }),
+      prisma.bibleReadingPlanDay.findMany({ where: { plan: { tenantId } } }),
       prisma.role.findMany({
         where: { tenantId },
         include: { permissions: { include: { permission: { select: { name: true } } } } },
@@ -145,6 +224,16 @@ export class TenantDataUtilityService {
     ]);
 
     const data = {
+      tenantProfile: {
+        address: tenant.address,
+        phone: tenant.phone,
+        email: tenant.email,
+        logoUrl: tenant.logoUrl,
+        latitude: tenant.latitude,
+        longitude: tenant.longitude,
+      },
+      branches,
+      digitalConfig,
       rayons,
       financeCategories,
       skills,
@@ -157,6 +246,7 @@ export class TenantDataUtilityService {
       families,
       members,
       sacraments,
+      emergencyContacts,
       memberSkills,
       ministryMembers,
       smallGroups,
@@ -169,21 +259,42 @@ export class TenantDataUtilityService {
       financialRecords,
       events,
       eventRegistrations,
+      attendanceRecords,
+      serviceRosters,
+      servicePositions,
+      volunteerRecruitments,
+      volunteerApplications,
       ministryMeetings,
       ministryMeetingAttendances,
       smallGroupMeetings,
       smallGroupAttendances,
       pastoralVisitations,
+      counselingRecords,
+      crisisRecords,
       prayerRequests,
       documents,
+      documentVersions,
+      certificates,
+      sacramentRequests,
       facilityBookings,
+      maintenanceSchedules,
+      utilityRecords,
+      equipmentLogs,
+      announcements,
+      newsletters,
+      bulletins,
+      sermons,
+      dailyDevotions,
+      bibleReadingPlans,
+      bibleReadingPlanDays,
       roles,
       users,
     };
 
     const counts: Record<string, number> = {};
     (Object.keys(data) as Array<keyof typeof data>).forEach((k) => {
-      counts[k] = data[k].length;
+      const val = data[k];
+      if (Array.isArray(val)) counts[k] = val.length;
     });
 
     return {
@@ -255,6 +366,11 @@ export class TenantDataUtilityService {
         if (includeTransactions) {
           await tx.ministryMeetingAttendance.deleteMany({ where: { meeting: { tenantId: targetTenantId } } });
           await tx.ministryMeeting.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.servicePosition.deleteMany({ where: { roster: { ministry: { tenantId: targetTenantId } } } });
+          await tx.serviceRoster.deleteMany({ where: { ministry: { tenantId: targetTenantId } } });
+          await tx.volunteerApplication.deleteMany({ where: { recruitment: { ministry: { tenantId: targetTenantId } } } });
+          await tx.volunteerRecruitment.deleteMany({ where: { ministry: { tenantId: targetTenantId } } });
+          await tx.attendanceRecord.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.smallGroupAttendance.deleteMany({ where: { meeting: { group: { tenantId: targetTenantId } } } });
           await tx.smallGroupMeeting.deleteMany({ where: { group: { tenantId: targetTenantId } } });
           await tx.eventRegistration.deleteMany({ where: { event: { tenantId: targetTenantId } } });
@@ -264,9 +380,24 @@ export class TenantDataUtilityService {
           await tx.pledge.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.donationProject.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.pastoralVisitation.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.counselingRecord.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.crisisRecord.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.prayerRequest.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.sacramentRequest.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.certificate.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.documentVersion.deleteMany({ where: { document: { tenantId: targetTenantId } } });
           await tx.document.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.facilityBooking.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.maintenanceSchedule.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.utilityRecord.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.equipmentLog.deleteMany({ where: { equipment: { tenantId: targetTenantId } } });
+          await tx.announcement.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.newsletter.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.bulletin.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.sermon.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.dailyDevotion.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.bibleReadingPlanDay.deleteMany({ where: { plan: { tenantId: targetTenantId } } });
+          await tx.bibleReadingPlan.deleteMany({ where: { tenantId: targetTenantId } });
         }
 
         if (includeMembers) {
@@ -275,6 +406,7 @@ export class TenantDataUtilityService {
             where: { tenantId: targetTenantId, memberId: { not: null } },
             data: { memberId: null },
           });
+          await tx.emergencyContact.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.careGroupMember.deleteMany({ where: { group: { tenantId: targetTenantId } } });
           await tx.careGroup.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.smallGroupMember.deleteMany({ where: { group: { tenantId: targetTenantId } } });
@@ -304,6 +436,8 @@ export class TenantDataUtilityService {
             data: { parentId: null, leaderId: null },
           });
           await tx.ministry.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.branch.deleteMany({ where: { tenantId: targetTenantId } });
+          await tx.digitalConfig.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.rayon.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.financeCategory.deleteMany({ where: { tenantId: targetTenantId } });
           await tx.skill.deleteMany({ where: { tenantId: targetTenantId } });
@@ -321,6 +455,48 @@ export class TenantDataUtilityService {
 
         // ── STEP 2: RESTORE MASTER & STRUCTURE DATA ──
         if (includeMaster) {
+          // Tenant profile / branding (preserves target tenant's own id & name)
+          if (d.tenantProfile) {
+            await tx.tenant.update({
+              where: { id: targetTenantId },
+              data: {
+                address: d.tenantProfile.address ?? undefined,
+                phone: d.tenantProfile.phone ?? undefined,
+                email: d.tenantProfile.email ?? undefined,
+                logoUrl: d.tenantProfile.logoUrl ?? undefined,
+                latitude: d.tenantProfile.latitude ?? undefined,
+                longitude: d.tenantProfile.longitude ?? undefined,
+              },
+            });
+          }
+
+          for (const br of d.branches || []) {
+            await tx.branch.create({
+              data: {
+                id: mapId(br.id)!,
+                tenantId: targetTenantId,
+                name: br.name,
+                address: br.address ?? null,
+                phone: br.phone ?? null,
+              },
+            });
+          }
+          restoredCounts.branches = (d.branches || []).length;
+
+          if (d.digitalConfig) {
+            await tx.digitalConfig.create({
+              data: {
+                id: mapId(d.digitalConfig.id)!,
+                tenantId: targetTenantId,
+                liveStreamUrl: d.digitalConfig.liveStreamUrl ?? null,
+                websiteApiKey: null, // Avoid colliding with global unique websiteApiKey
+                socialWebhookUrl: d.digitalConfig.socialWebhookUrl ?? null,
+                autoPostSermons: d.digitalConfig.autoPostSermons ?? false,
+                autoPostBulletins: d.digitalConfig.autoPostBulletins ?? false,
+              },
+            });
+          }
+
           for (const r of d.rayons || []) {
             await tx.rayon.create({
               data: {
@@ -585,6 +761,24 @@ export class TenantDataUtilityService {
             });
           }
           restoredCounts.sacraments = (d.sacraments || []).length;
+
+          // EmergencyContacts
+          for (const ec of d.emergencyContacts || []) {
+            const mId = lookupId(ec.memberId);
+            if (!mId) continue;
+            await tx.emergencyContact.create({
+              data: {
+                id: mapId(ec.id)!,
+                tenantId: targetTenantId,
+                memberId: mId,
+                name: ec.name,
+                relationship: ec.relationship,
+                phone: ec.phone,
+                email: ec.email ?? null,
+                isPrimary: ec.isPrimary ?? false,
+              },
+            });
+          }
 
           // MemberSkills
           for (const ms of d.memberSkills || []) {
@@ -928,6 +1122,342 @@ export class TenantDataUtilityService {
                 status: fb.status || 'APPROVED',
                 approvedBy: fb.approvedBy ?? null,
                 notes: fb.notes ?? null,
+              },
+            });
+          }
+
+          // Document Versions
+          for (const dv of d.documentVersions || []) {
+            const docId = lookupId(dv.documentId);
+            if (!docId) continue;
+            await tx.documentVersion.create({
+              data: {
+                id: mapId(dv.id)!,
+                documentId: docId,
+                version: dv.version ?? 1,
+                fileUrl: dv.fileUrl,
+                fileType: dv.fileType ?? null,
+                fileSize: dv.fileSize ?? null,
+                fileName: dv.fileName ?? null,
+                uploadedBy: dv.uploadedBy ?? null,
+                notes: dv.notes ?? null,
+              },
+            });
+          }
+
+          // Attendance Records
+          for (const att of d.attendanceRecords || []) {
+            await tx.attendanceRecord.create({
+              data: {
+                id: mapId(att.id)!,
+                tenantId: targetTenantId,
+                memberId: lookupId(att.memberId),
+                guestName: att.guestName ?? null,
+                guestPhone: att.guestPhone ?? null,
+                worshipServiceId: lookupId(att.worshipServiceId),
+                eventId: lookupId(att.eventId),
+                date: toDate(att.date) || new Date(),
+                checkInTime: toDate(att.checkInTime) || new Date(),
+                method: att.method || 'MANUAL',
+              },
+            });
+          }
+          restoredCounts.attendanceRecords = (d.attendanceRecords || []).length;
+
+          // Service Rosters & Positions
+          for (const sr of d.serviceRosters || []) {
+            const minId = lookupId(sr.ministryId);
+            if (!minId) continue;
+            await tx.serviceRoster.create({
+              data: {
+                id: mapId(sr.id)!,
+                ministryId: minId,
+                worshipServiceId: lookupId(sr.worshipServiceId),
+                eventId: lookupId(sr.eventId),
+                date: toDate(sr.date) || new Date(),
+                startTime: sr.startTime ?? null,
+                endTime: sr.endTime ?? null,
+              },
+            });
+          }
+          restoredCounts.serviceRosters = (d.serviceRosters || []).length;
+
+          for (const sp of d.servicePositions || []) {
+            const rosterId = lookupId(sp.rosterId);
+            if (!rosterId) continue;
+            await tx.servicePosition.create({
+              data: {
+                id: mapId(sp.id)!,
+                rosterId,
+                role: sp.role,
+                memberId: lookupId(sp.memberId),
+                notes: sp.notes ?? null,
+              },
+            });
+          }
+
+          // Volunteer Recruitments & Applications
+          for (const vr of d.volunteerRecruitments || []) {
+            const minId = lookupId(vr.ministryId);
+            if (!minId) continue;
+            await tx.volunteerRecruitment.create({
+              data: {
+                id: mapId(vr.id)!,
+                ministryId: minId,
+                title: vr.title,
+                description: vr.description || '-',
+                requirements: vr.requirements ?? null,
+                status: vr.status || 'OPEN',
+              },
+            });
+          }
+          for (const va of d.volunteerApplications || []) {
+            const recId = lookupId(va.recruitmentId);
+            const memId = lookupId(va.memberId);
+            if (!recId || !memId) continue;
+            await tx.volunteerApplication.create({
+              data: {
+                id: mapId(va.id)!,
+                recruitmentId: recId,
+                memberId: memId,
+                status: va.status || 'PENDING',
+                notes: va.notes ?? null,
+              },
+            });
+          }
+
+          // Counseling & Crisis Records
+          for (const cr of d.counselingRecords || []) {
+            const memId = lookupId(cr.memberId);
+            if (!memId) continue;
+            await tx.counselingRecord.create({
+              data: {
+                id: mapId(cr.id)!,
+                tenantId: targetTenantId,
+                memberId: memId,
+                counselorId: null,
+                counselorName: cr.counselorName || 'Konselor',
+                counselingDate: toDate(cr.counselingDate) || new Date(),
+                title: cr.title,
+                issueDescription: cr.issueDescription || '-',
+                actionPlan: cr.actionPlan ?? null,
+                notes: cr.notes || '-',
+                isPrivate: cr.isPrivate ?? true,
+              },
+            });
+          }
+
+          for (const crisis of d.crisisRecords || []) {
+            const memId = lookupId(crisis.memberId);
+            if (!memId) continue;
+            await tx.crisisRecord.create({
+              data: {
+                id: mapId(crisis.id)!,
+                tenantId: targetTenantId,
+                memberId: memId,
+                crisisType: crisis.crisisType || 'OTHER',
+                severity: crisis.severity || 'MEDIUM',
+                description: crisis.description || '-',
+                status: crisis.status || 'OPEN',
+                assignedToId: null,
+                notes: crisis.notes ?? null,
+              },
+            });
+          }
+
+          // Certificates & Sacrament Requests
+          for (const cert of d.certificates || []) {
+            await tx.certificate.create({
+              data: {
+                id: mapId(cert.id)!,
+                tenantId: targetTenantId,
+                memberId: lookupId(cert.memberId),
+                type: cert.type || 'OTHER',
+                certificateNumber: cert.certificateNumber,
+                recipientName: cert.recipientName,
+                recipientAddress: cert.recipientAddress ?? null,
+                issuedDate: toDate(cert.issuedDate) || new Date(),
+                issuedBy: cert.issuedBy || 'Gembala Sidang',
+                location: cert.location ?? null,
+                templateId: lookupId(cert.templateId),
+                fileUrl: cert.fileUrl ?? null,
+                notes: cert.notes ?? null,
+              },
+            });
+          }
+          restoredCounts.certificates = (d.certificates || []).length;
+
+          for (const sr of d.sacramentRequests || []) {
+            const memId = lookupId(sr.memberId);
+            if (!memId) continue;
+            await tx.sacramentRequest.create({
+              data: {
+                id: mapId(sr.id)!,
+                tenantId: targetTenantId,
+                memberId: memId,
+                type: sr.type || 'OTHER',
+                status: sr.status || 'PENDING',
+                pastorName: sr.pastorName ?? null,
+                date: toDate(sr.date),
+                location: sr.location ?? null,
+                requirements: sr.requirements ?? undefined,
+                notes: sr.notes ?? null,
+                certificateId: lookupId(sr.certificateId),
+              },
+            });
+          }
+
+          // Facility Maintenance, Utility, & Equipment Logs
+          for (const ms of d.maintenanceSchedules || []) {
+            await tx.maintenanceSchedule.create({
+              data: {
+                id: mapId(ms.id)!,
+                tenantId: targetTenantId,
+                title: ms.title,
+                description: ms.description ?? null,
+                type: ms.type || 'GENERAL',
+                frequency: ms.frequency || 'ONE_TIME',
+                status: ms.status || 'PENDING',
+                facilityId: lookupId(ms.facilityId),
+                equipmentId: lookupId(ms.equipmentId),
+                scheduledDate: toDate(ms.scheduledDate) || new Date(),
+                completedDate: toDate(ms.completedDate),
+                assignedTo: ms.assignedTo ?? null,
+                cost: ms.cost ?? null,
+                notes: ms.notes ?? null,
+              },
+            });
+          }
+
+          for (const ur of d.utilityRecords || []) {
+            await tx.utilityRecord.create({
+              data: {
+                id: mapId(ur.id)!,
+                tenantId: targetTenantId,
+                type: ur.type,
+                month: ur.month,
+                year: ur.year,
+                amount: ur.amount,
+                usage: ur.usage ?? null,
+                unit: ur.unit ?? null,
+                vendor: ur.vendor ?? null,
+                invoiceNumber: ur.invoiceNumber ?? null,
+                isPaid: ur.isPaid ?? false,
+                notes: ur.notes ?? null,
+              },
+            });
+          }
+
+          for (const el of d.equipmentLogs || []) {
+            const eqId = lookupId(el.equipmentId);
+            if (!eqId) continue;
+            await tx.equipmentLog.create({
+              data: {
+                id: mapId(el.id)!,
+                equipmentId: eqId,
+                action: el.action,
+                performedBy: el.performedBy || 'Admin',
+                notes: el.notes ?? null,
+                date: toDate(el.date) || new Date(),
+              },
+            });
+          }
+
+          // Communication & Digital Content
+          for (const ann of d.announcements || []) {
+            await tx.announcement.create({
+              data: {
+                id: mapId(ann.id)!,
+                tenantId: targetTenantId,
+                title: ann.title,
+                content: ann.content || '-',
+                audience: ann.audience || 'ALL',
+                publishDate: toDate(ann.publishDate) || new Date(),
+                authorId: null,
+              },
+            });
+          }
+
+          for (const nl of d.newsletters || []) {
+            await tx.newsletter.create({
+              data: {
+                id: mapId(nl.id)!,
+                tenantId: targetTenantId,
+                title: nl.title,
+                content: nl.content ?? null,
+                coverUrl: nl.coverUrl ?? null,
+                pdfUrl: nl.pdfUrl ?? null,
+                publishDate: toDate(nl.publishDate) || new Date(),
+                isActive: nl.isActive ?? true,
+              },
+            });
+          }
+
+          for (const bl of d.bulletins || []) {
+            await tx.bulletin.create({
+              data: {
+                id: mapId(bl.id)!,
+                tenantId: targetTenantId,
+                title: bl.title,
+                date: toDate(bl.date) || new Date(),
+                content: bl.content ?? null,
+                pdfUrl: bl.pdfUrl ?? null,
+                isPublished: bl.isPublished ?? true,
+              },
+            });
+          }
+
+          for (const sm of d.sermons || []) {
+            await tx.sermon.create({
+              data: {
+                id: mapId(sm.id)!,
+                tenantId: targetTenantId,
+                title: sm.title,
+                preacher: sm.preacher ?? null,
+                date: toDate(sm.date) || new Date(),
+                videoUrl: sm.videoUrl ?? null,
+                audioUrl: sm.audioUrl ?? null,
+                description: sm.description ?? null,
+                isPublished: sm.isPublished ?? true,
+              },
+            });
+          }
+
+          for (const dd of d.dailyDevotions || []) {
+            await tx.dailyDevotion.create({
+              data: {
+                id: mapId(dd.id)!,
+                tenantId: targetTenantId,
+                title: dd.title,
+                scriptureReference: dd.scriptureReference,
+                passageText: dd.passageText ?? null,
+                content: dd.content,
+                author: dd.author || 'Tim Pastoral',
+                publishDate: toDate(dd.publishDate) || new Date(),
+              },
+            });
+          }
+
+          for (const bp of d.bibleReadingPlans || []) {
+            await tx.bibleReadingPlan.create({
+              data: {
+                id: mapId(bp.id)!,
+                tenantId: targetTenantId,
+                title: bp.title,
+                description: bp.description ?? null,
+                durationDays: bp.durationDays ?? 7,
+              },
+            });
+          }
+          for (const bpd of d.bibleReadingPlanDays || []) {
+            const planId = lookupId(bpd.planId);
+            if (!planId) continue;
+            await tx.bibleReadingPlanDay.create({
+              data: {
+                id: mapId(bpd.id)!,
+                planId,
+                dayNumber: bpd.dayNumber,
+                scripturePassage: bpd.scripturePassage,
               },
             });
           }
