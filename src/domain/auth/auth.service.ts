@@ -138,6 +138,8 @@ export class AuthService {
                 email: user.email,
                 role: user.isSuperAdmin ? 'Super Admin' : (user.role?.name || 'Administrator'),
                 organization_id: user.tenantId,
+                churchName: tenantName,
+                churchLogoUrl: user.tenant?.logoUrl || null,
                 memberId: user.memberId || null,
                 photoUrl: user.member?.photoUrl || null,
                 permissions
@@ -182,6 +184,8 @@ export class AuthService {
                 email: user.email,
                 role: user.isSuperAdmin ? 'Super Admin' : (user.role?.name || 'Administrator'),
                 organization_id: user.tenantId,
+                churchName: tenantName,
+                churchLogoUrl: user.tenant?.logoUrl || null,
                 permissions
             }
         };
@@ -191,6 +195,7 @@ export class AuthService {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             include: { 
+                tenant: true,
                 role: {
                     include: {
                         permissions: {
@@ -210,6 +215,8 @@ export class AuthService {
             email: user.email,
             role: user.isSuperAdmin ? 'Super Admin' : (user.role?.name || 'Administrator'),
             organization_id: user.tenantId,
+            churchName: user.tenant?.name || user.tenantId,
+            churchLogoUrl: user.tenant?.logoUrl || null,
             permissions
         };
     }

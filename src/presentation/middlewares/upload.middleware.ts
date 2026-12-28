@@ -60,6 +60,43 @@ export const photoUpload = multer({
     limits: { fileSize: 5 * 1024 * 1024 } // 5 MB
 });
 
+// ─── Tenant Logos ──────────────────────────────────────────────────────────────
+
+const logoUploadsDir = path.join(process.cwd(), 'uploads', 'tenant-logos');
+
+const localLogoStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+        if (!fs.existsSync(logoUploadsDir)) {
+            fs.mkdirSync(logoUploadsDir, { recursive: true });
+        }
+        cb(null, logoUploadsDir);
+    },
+    filename: (_req, file, cb) => {
+        cb(null, getUniqueFilename(file));
+    }
+});
+
+const s3LogoStorage = isS3Configured && s3Client
+    ? multerS3({
+          s3: s3Client,
+          bucket: S3_BUCKET_NAME,
+          ...aclOption,
+          contentType: multerS3.AUTO_CONTENT_TYPE,
+          metadata: (_req, file, cb) => {
+              cb(null, { fieldName: file.fieldname });
+          },
+          key: (_req, file, cb) => {
+              cb(null, `tenant-logos/${getUniqueFilename(file)}`);
+          }
+      })
+    : null;
+
+export const logoUpload = multer({
+    storage: s3LogoStorage || localLogoStorage,
+    fileFilter: imageFileFilter,
+    limits: { fileSize: 5 * 1024 * 1024 } // 5 MB
+});
+
 // ─── Transaction Receipts ────────────────────────────────────────────────────────
 
 const receiptUploadsDir = path.join(process.cwd(), 'uploads', 'receipts');

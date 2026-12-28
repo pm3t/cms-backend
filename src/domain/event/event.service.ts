@@ -115,7 +115,8 @@ export class EventService {
                 isRegistrationOpen: true,
                 tenant: {
                     select: {
-                        name: true
+                        name: true,
+                        logoUrl: true
                     }
                 },
                 _count: {

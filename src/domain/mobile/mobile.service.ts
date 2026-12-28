@@ -149,7 +149,7 @@ export class MobileService {
     const member = await prisma.member.findUnique({
       where: { id: memberId },
       include: {
-        tenant: { select: { name: true } },
+        tenant: { select: { id: true, name: true, logoUrl: true, primaryColor: true } },
         family: {
           include: {
             members: {
