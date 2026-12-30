@@ -3,8 +3,9 @@ import { mobileController } from '../controllers/mobile.controller';
 import { digitalController } from '../controllers/digital.controller';
 import { devotionController } from '../controllers/devotion.controller';
 import { gameController } from '../controllers/game.controller';
+import { helpController } from '../controllers/help.controller';
 import { authenticateJWT } from '../middlewares/auth.middleware';
-import { receiptUpload, photoUpload, documentUpload } from '../middlewares/upload.middleware';
+import { receiptUpload, photoUpload, documentUpload, helpPostUpload } from '../middlewares/upload.middleware';
 import { SubscriptionGate, FeatureGate } from '../middlewares/featureGate.middleware';
 
 const mobileRouter = Router();
@@ -54,6 +55,14 @@ mobileRouter.get('/prayers/my', mobileController.getMyPrayers);
 mobileRouter.get('/prayers/public', mobileController.getPublicPrayers);
 mobileRouter.post('/prayers', mobileController.createMyPrayer);
 mobileRouter.post('/prayers/:id/pray', mobileController.prayForRequest);
+
+// Ruang Tolong-Menolong (Moderated Mutual Aid)
+mobileRouter.get('/help', helpController.mobileListFeed);
+mobileRouter.get('/help/my', helpController.mobileListMyPosts);
+mobileRouter.post('/help/upload', helpPostUpload.single('file'), helpController.mobileUploadPhoto);
+mobileRouter.post('/help', helpController.mobileCreatePost);
+mobileRouter.post('/help/:id/respond', helpController.mobileRespondToPost);
+mobileRouter.patch('/help/:id/fulfill', helpController.mobileMarkFulfilled);
 
 // Mobile Devotions & Bible Reading Plans
 mobileRouter.get('/devotions/today', devotionController.getTodayDevotion);

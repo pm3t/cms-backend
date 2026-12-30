@@ -97,6 +97,8 @@ model Tenant {
   bibleQuestions         BibleQuestion[]
   memberGameScores       MemberGameScore[]
   bibleWordleDays        BibleWordleDay[]
+  helpPosts              HelpPost[]
+  helpResponses          HelpResponse[]
 }
 
 model Branch {
@@ -129,7 +131,8 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
-  announcements Announcement[] @relation("AnnouncementAuthor")
+  announcements      Announcement[] @relation("AnnouncementAuthor")
+  moderatedHelpPosts HelpPost[]     @relation("HelpPostModerator")
 
   @@unique([email, tenantId])
 }
@@ -365,6 +368,8 @@ model Member {
   wordleAttempts         BibleWordleAttempt[]
   sentFamilyInvitations     FamilyInvitation[] @relation("FamilyInviter")
   receivedFamilyInvitations FamilyInvitation[] @relation("FamilyInvitee")
+  helpPosts                 HelpPost[]         @relation("HelpPostAuthor")
+  helpResponses             HelpResponse[]     @relation("HelpResponseHelper")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1847,6 +1852,101 @@ model Rayon {
 
   @@unique([tenantId, name])
   @@index([tenantId])
+}
+
+// ==========================================
+// Ruang Tolong-Menolong (Moderated Mutual Aid)
+// ==========================================
+
+enum HelpPostType {
+  NEED_HELP
+  OFFER_HELP
+}
+
+enum HelpPostCategory {
+  FINANCIAL
+  HEALTH_BLOOD
+  JOB_BUSINESS
+  GROCERIES
+  TRANSPORT
+  GOODS
+  VOLUNTEER
+  EDUCATION
+  OTHER
+}
+
+enum HelpPostUrgency {
+  NORMAL
+  URGENT
+}
+
+enum HelpPostStatus {
+  PENDING_REVIEW
+  APPROVED
+  HANDLED_BY_CHURCH
+  REJECTED
+  FULFILLED
+  CLOSED
+}
+
+enum HelpResponseStatus {
+  OFFERED
+  CONNECTED
+  COMPLETED
+}
+
+model HelpPost {
+  id             String           @id @default(uuid())
+  tenantId       String
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberId       String
+  member         Member           @relation("HelpPostAuthor", fields: [memberId], references: [id], onDelete: Cascade)
+
+  type           HelpPostType     @default(NEED_HELP)
+  category       HelpPostCategory @default(OTHER)
+  title          String
+  description    String           @db.Text
+  urgency        HelpPostUrgency  @default(NORMAL)
+  isAnonymous    Boolean          @default(false)
+  photoUrl       String?
+  location       String?
+  contactPhone   String?
+  targetAmount   Float?
+
+  status         HelpPostStatus   @default(PENDING_REVIEW)
+  moderationNote String?          @db.Text
+  moderatedById  String?
+  moderatedBy    User?            @relation("HelpPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  moderatedAt    DateTime?
+  expiresAt      DateTime?
+
+  responses      HelpResponse[]
+
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, memberId])
+}
+
+model HelpResponse {
+  id             String             @id @default(uuid())
+  tenantId       String
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  helpPostId     String
+  helpPost       HelpPost           @relation(fields: [helpPostId], references: [id], onDelete: Cascade)
+  helperMemberId String
+  helperMember   Member             @relation("HelpResponseHelper", fields: [helperMemberId], references: [id], onDelete: Cascade)
+
+  message        String             @db.Text
+  contactPhone   String?
+  status         HelpResponseStatus @default(OFFERED)
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([helpPostId])
+  @@index([tenantId, helperMemberId])
 }
 
 

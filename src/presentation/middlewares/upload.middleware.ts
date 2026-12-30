@@ -97,6 +97,43 @@ export const logoUpload = multer({
     limits: { fileSize: 5 * 1024 * 1024 } // 5 MB
 });
 
+// ─── Help Board (Ruang Tolong-Menolong) Photos ─────────────────────────────────
+
+const helpPostUploadsDir = path.join(process.cwd(), 'uploads', 'help-posts');
+
+const localHelpPostStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+        if (!fs.existsSync(helpPostUploadsDir)) {
+            fs.mkdirSync(helpPostUploadsDir, { recursive: true });
+        }
+        cb(null, helpPostUploadsDir);
+    },
+    filename: (_req, file, cb) => {
+        cb(null, getUniqueFilename(file));
+    }
+});
+
+const s3HelpPostStorage = isS3Configured && s3Client
+    ? multerS3({
+          s3: s3Client,
+          bucket: S3_BUCKET_NAME,
+          ...aclOption,
+          contentType: multerS3.AUTO_CONTENT_TYPE,
+          metadata: (_req, file, cb) => {
+              cb(null, { fieldName: file.fieldname });
+          },
+          key: (_req, file, cb) => {
+              cb(null, `help-posts/${getUniqueFilename(file)}`);
+          }
+      })
+    : null;
+
+export const helpPostUpload = multer({
+    storage: s3HelpPostStorage || localHelpPostStorage,
+    fileFilter: imageFileFilter,
+    limits: { fileSize: 5 * 1024 * 1024 } // 5 MB
+});
+
 // ─── Transaction Receipts ────────────────────────────────────────────────────────
 
 const receiptUploadsDir = path.join(process.cwd(), 'uploads', 'receipts');

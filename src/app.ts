@@ -68,6 +68,7 @@ import financeAdvancedRoutes from './presentation/routes/finance_advanced.routes
 import publicRoutes from './presentation/routes/public.routes';
 import ministryRoutes from './presentation/routes/ministry.routes';
 import pastoralRoutes from './presentation/routes/pastoral.routes';
+import helpRoutes from './presentation/routes/help.routes';
 import documentRoutes from './presentation/routes/document.routes';
 import facilityRoutes from './presentation/routes/facility.routes';
 import reportingRoutes from './presentation/routes/reporting.routes';
@@ -99,6 +100,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/ministry', ministryRoutes);
 app.use('/api/pastoral', pastoralRoutes);
+app.use('/api/help', helpRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/facility', facilityRoutes);
 app.use('/api/reports', reportingRoutes);
