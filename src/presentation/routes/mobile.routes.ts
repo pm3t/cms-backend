@@ -113,6 +113,8 @@ mobileRouter.get('/game/wordle/today', gameController.getTodayWordle);
 mobileRouter.post('/game/wordle/guess', gameController.submitWordleGuess);
 mobileRouter.get('/game/trivia', gameController.getTriviaQuestions);
 mobileRouter.post('/game/trivia/submit', gameController.submitTriviaAnswer);
+mobileRouter.get('/game/trivia/bonus', gameController.getBonusTriviaRound);
+mobileRouter.post('/game/trivia/bonus/submit', gameController.submitBonusTriviaAnswer);
 
 // Legacy routes & Leaderboard
 mobileRouter.get('/game/today', gameController.getTodayQuestions);

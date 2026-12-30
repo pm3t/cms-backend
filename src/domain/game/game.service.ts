@@ -1,5 +1,12 @@
 import { prisma } from '../../prisma';
 import { z } from 'zod';
+import { BIBLE_WORDLE_CATALOG, SEED_TRIVIA_QUESTIONS } from './game.catalog';
+
+export { BIBLE_WORDLE_CATALOG, SEED_TRIVIA_QUESTIONS };
+
+const BONUS_POINTS_PER_CORRECT = 10;
+const DAILY_BONUS_POINT_CAP = 100;
+const BONUS_ROUND_SIZE = 5;
 
 export const submitAnswerSchema = z.object({
   questionId: z.string().uuid(),
@@ -10,178 +17,6 @@ export const submitWordleSchema = z.object({
   wordleId: z.string().uuid(),
   guess: z.string().min(3).max(10),
 });
-
-// Katalog Kata Alkitab untuk Daily Wordle
-export const BIBLE_WORDLE_CATALOG = [
-  {
-    word: 'KASIH',
-    clue: 'Buah Roh dan hukum yang terutama diajarkan oleh Yesus Kristus.',
-    passageReference: '1 Korintus 13:13',
-    passageText: 'Demikianlah tinggal ketiga hal ini, yaitu iman, pengharapan dan kasih, dan yang paling besar di antaranya ialah kasih.',
-    devotionalSnippet: 'Kasih sejati tidak menuntut dan tidak mementingkan diri sendiri. Kristus memanggil kita untuk saling mengasihi sebagaimana Ia telah mengasihi kita.'
-  },
-  {
-    word: 'SALIB',
-    clue: 'Lambang pengorbanan agung dan penebusan dosa umat manusia.',
-    passageReference: '1 Korintus 1:18',
-    passageText: 'Sebab pemberitaan tentang salib memang adalah kebodohan bagi mereka yang akan binasa, tetapi bagi kita yang diselamatkan pemberitaan itu adalah kekuatan Allah.',
-    devotionalSnippet: 'Salib bukan simbol kekalahan, melainkan bukti kasih terbesar Allah yang menebus dan memulihkan hubungan kita dengan Bapa di surga.'
-  },
-  {
-    word: 'KUDUS',
-    clue: 'Sifat hakiki Allah yang dipanggil untuk tercermin dalam hidup orang percaya.',
-    passageReference: '1 Petrus 1:16',
-    passageText: 'Sebab ada tertulis: Kuduslah kamu, sebab Aku kudus.',
-    devotionalSnippet: 'Kekudusan adalah panggilan hidup sehari-hari. Hidup kudus berarti memisahkan diri dari kecemaran dunia dan mengkhususkan hati bagi kemuliaan Tuhan.'
-  },
-  {
-    word: 'BERKAT',
-    clue: 'Limpahan anugerah, pemeliharaan, dan kebaikan Tuhan atas hidup kita.',
-    passageReference: 'Bilangan 6:24-26',
-    passageText: 'TUHAN memberkati engkau dan melindungi engkau; TUHAN menyinari engkau dengan wajah-Nya dan memberi engkau kasih karunia; TUHAN menghadapkan wajah-Nya kepadamu dan memberi engkau damai sejahtera.',
-    devotionalSnippet: 'Berkat terbesar bukanlah kelimpahan materi, melainkan penyertaan dan damai sejahtera Tuhan yang melampaui segala akal.'
-  },
-  {
-    word: 'HARUN',
-    clue: 'Imam besar pertama bangsa Israel dan saudara sekaligus juru bicara Musa.',
-    passageReference: 'Keluaran 4:14',
-    passageText: 'Bukankah Harun, orang Lewi itu, saudaramu? Aku tahu, bahwa ia pandai bicara. Lagipula ia telah berangkat menjumpai engkau...',
-    devotionalSnippet: 'Tuhan memperlengkapi kita dengan karunia yang saling melengkapi. Kebersamaan Musa dan Harun mengajarkan pentingnya saling mendukung dalam melayani Tuhan.'
-  },
-  {
-    word: 'MANNA',
-    clue: 'Makanan ajaib dari surga yang memelihara bangsa Israel di padang gurun.',
-    passageReference: 'Keluaran 16:31',
-    passageText: 'Umat Israel menamai roti itu: manna; warnanya putih seperti ketumbar dan rasanya seperti rasa kue madu.',
-    devotionalSnippet: 'Tuhan mencukupkan kebutuhan kita setiap hari. Manna mengingatkan kita untuk selalu mengucap syukur dan bersandar pada janji pemeliharaan Allah.'
-  },
-  {
-    word: 'DAMAI',
-    clue: 'Ketenangan batin yang dianugerahkan oleh Roh Kudus di tengah badai kehidupan.',
-    passageReference: 'Filipi 4:7',
-    passageText: 'Damai sejahtera Allah, yang melampaui segala akal, akan memelihara hati dan pikiranmu dalam Kristus Yesus.',
-    devotionalSnippet: 'Dunia tidak dapat memberikan damai sejati. Hanya di dalam Yesus kita beroleh ketenangan jiwa yang teguh menghadapi segala tantangan.'
-  },
-  {
-    word: 'YUSUF',
-    clue: 'Anak Yakub yang dijual ke Mesir namun dipakai Allah menyelamatkan bangsanya.',
-    passageReference: 'Kejadian 50:20',
-    passageText: 'Memang kamu telah mereka-rekakan yang jahat terhadap aku, tetapi Allah telah mereka-rekakannya untuk kebaikan...',
-    devotionalSnippet: 'Apa yang dirancang orang jahat dapat diubah oleh Allah menjadi jalan kebaikan. Tetaplah setia dalam proses Tuhan, karena rancangan-Nya penuh damai sejahtera.'
-  },
-  {
-    word: 'PETRUS',
-    clue: 'Murid Yesus yang dikenal sebagai nelayan dan pemberani, batu karang gereja mula-mula.',
-    passageReference: 'Matius 16:18',
-    passageText: 'Dan Aku pun berkata kepadamu: Engkau adalah Petrus dan di atas batu karang ini Aku akan mendirikan jemaat-Ku...',
-    devotionalSnippet: 'Meskipun pernah jatuh dan menyangkal, kasih karunia Kristus memulihkan Petrus menjadi saksi yang luar biasa. Kegagalan masa lalu tidak membatalkan panggilan Tuhan atas hidupmu.'
-  },
-  {
-    word: 'SINAI',
-    clue: 'Gunung kudus tempat Musa menerima dua loh batu Sepuluh Perintah Allah.',
-    passageReference: 'Keluaran 19:20',
-    passageText: 'Lalu turunlah TUHAN ke atas gunung Sinai, ke puncak gunung itu; TUHAN memanggil Musa ke puncak gunung itu, maka naiklah Musa.',
-    devotionalSnippet: 'Gunung Sinai mengingatkan kita akan kemuliaan dan kekudusan firman Tuhan. Taurat Tuhan sempurna, menyegarkan jiwa dan memberikan hikmat.'
-  }
-];
-
-// Seed Kuis Tangga Iman (Themed Trivia) Pilihan Ganda Bersih
-export const SEED_TRIVIA_QUESTIONS = [
-  // 1. KATEGORI TOKOH
-  {
-    category: 'TOKOH',
-    question: 'Siapakah tokoh Alkitab yang mengalahkan raksasa Goliat hanya dengan umban dan sebuah batu licin?',
-    options: ['Saul', 'Daud', 'Salomo', 'Yonatan'],
-    correctAnswer: 'Daud',
-    passageReference: '1 Samuel 17:49-50',
-    explanation: 'Daud, seorang gembala muda, mengandalkan nama TUHAN semesta alam saat menghadapi Goliat dan meraih kemenangan gemilang.',
-    points: 15
-  },
-  {
-    category: 'TOKOH',
-    question: 'Siapakah nabi yang diangkat ke surga dalam angin badai dengan kereta berapi dan kuda berapi?',
-    options: ['Elia', 'Elisa', 'Yesaya', 'Yeremia'],
-    correctAnswer: 'Elia',
-    passageReference: '2 Raja-raja 2:11',
-    explanation: 'Nabi Elia diangkat ke surga tanpa mengalami kematian biasa, disaksikan langsung oleh Elisa muridnya.',
-    points: 15
-  },
-  {
-    category: 'TOKOH',
-    question: 'Siapakah nama ratu Yahudi yang memberanikan diri menghadap raja demi menyelamatkan bangsanya dari kebinasaan?',
-    options: ['Rut', 'Ester', 'Debora', 'Ribka'],
-    correctAnswer: 'Ester',
-    passageReference: 'Ester 4:14-16',
-    explanation: 'Ratu Ester dengan perkataan legendaris "Kalau terpaksa aku mati, biarlah aku mati", berpuasa dan menyelamatkan bangsanya.',
-    points: 15
-  },
-  // 2. KATEGORI MUKJIZAT
-  {
-    category: 'MUKJIZAT',
-    question: 'Di kota manakah Yesus mengadakan mukjizat pertama-Nya dengan mengubah air menjadi anggur?',
-    options: ['Yerusalem', 'Kapernaum', 'Kana di Galilea', 'Nazaret'],
-    correctAnswer: 'Kana di Galilea',
-    passageReference: 'Yohanes 2:11',
-    explanation: 'Mukjizat di pesta pernikahan Kana di Galilea adalah tanda pertama di mana Yesus menyatakan kemuliaan-Nya dan murid-murid-Nya percaya kepada-Nya.',
-    points: 15
-  },
-  {
-    category: 'MUKJIZAT',
-    question: 'Berapakah bekal awal yang diperbanyak Yesus untuk memberi makan lima ribu orang laki-laki?',
-    options: ['5 roti dan 2 ikan', '7 roti dan beberapa ikan kecil', '3 roti dan 1 ikan', '12 bakul roti'],
-    correctAnswer: '5 roti dan 2 ikan',
-    passageReference: 'Matius 14:17-21',
-    explanation: 'Dari bekal kecil seorang anak yaitu 5 roti jelai dan 2 ikan, Yesus mengucap syukur dan memberi makan ribuan orang bahkan bersisa 12 bakul.',
-    points: 15
-  },
-  {
-    category: 'MUKJIZAT',
-    question: 'Siapakah sahabat Yesus yang dibangkitkan dari kematian setelah empat hari berada di dalam kubur?',
-    options: ['Zakeus', 'Lazarus', 'Bartimeus', 'Yairus'],
-    correctAnswer: 'Lazarus',
-    passageReference: 'Yohanes 11:43-44',
-    explanation: 'Yesus berseru dengan suara nyaring: "Lazarus, marilah ke luar!" membuktikan bahwa Dialah kebangkitan dan hidup.',
-    points: 15
-  },
-  // 3. KATEGORI KISAH_RASUL
-  {
-    category: 'KISAH_RASUL',
-    question: 'Pada hari raya apakah Roh Kudus dicurahkan ke atas para murid di Yerusalem dengan lidah-lidah seperti nyala api?',
-    options: ['Paskah', 'Pentakosta', 'Pondok Daun', 'Purim'],
-    correctAnswer: 'Pentakosta',
-    passageReference: 'Kisah Para Rasul 2:1-4',
-    explanation: 'Hari Pentakosta menandai lahirnya gereja mula-mula saat Roh Kudus memenuhi para rasul dan memberi mereka keberanian bersaksi.',
-    points: 15
-  },
-  {
-    category: 'KISAH_RASUL',
-    question: 'Di manakah murid-murid Yesus untuk pertama kalinya disebut sebagai "Kristen"?',
-    options: ['Antiokhia', 'Roma', 'Efesus', 'Korintus'],
-    correctAnswer: 'Antiokhia',
-    passageReference: 'Kisah Para Rasul 11:26',
-    explanation: 'Jemaat di Antiokhia hidup begitu meneladani Kristus sehingga masyarakat sekitar untuk pertama kalinya menyebut mereka "Kristen".',
-    points: 15
-  },
-  // 4. KATEGORI AMSAL
-  {
-    category: 'AMSAL',
-    question: 'Menurut Amsal 1:7, apakah permulaan dari segala pengetahuan?',
-    options: ['Kekayaan dan hikmat', 'Takut akan TUHAN', 'Rajin membaca Taurat', 'Pengalaman hidup'],
-    correctAnswer: 'Takut akan TUHAN',
-    passageReference: 'Amsal 1:7',
-    explanation: 'Takut akan TUHAN adalah dasar dan fondasi sejati untuk memperoleh hikmat dan pengertian yang benar.',
-    points: 15
-  },
-  {
-    category: 'AMSAL',
-    question: 'Apakah yang dikatakan Amsal 15:1 mengenai jawaban yang dapat meredakan kegeraman?',
-    options: ['Jawaban yang lemah lembut', 'Jawaban yang tegas', 'Diam tanpa kata', 'Jawaban yang bijak'],
-    correctAnswer: 'Jawaban yang lemah lembut',
-    passageReference: 'Amsal 15:1',
-    explanation: '"Jawaban yang lemah lembut meredakan kegeraman, tetapi perkataan yang pedas membangkitkan marah."',
-    points: 15
-  }
-];
 
 export class GameService {
   /**
@@ -416,29 +251,30 @@ export class GameService {
   // =========================================================================
 
   /**
-   * Seed soal otomatis jika tabel kosong untuk tenant ini
+   * Seed & top-up soal otomatis agar tenant selalu mendapatkan seluruh bank soal terbaru
    */
   private async ensureTriviaQuestionsSeeded(tenantId: string) {
-    const count = await prisma.bibleQuestion.count({
-      where: { tenantId, type: 'QUIZ' }
+    const existing = await prisma.bibleQuestion.findMany({
+      where: { tenantId, type: 'QUIZ' },
+      select: { question: true },
     });
+    const existingSet = new Set(existing.map((e) => e.question));
+    const missing = SEED_TRIVIA_QUESTIONS.filter((q) => !existingSet.has(q.question));
 
-    if (count === 0) {
-      for (const q of SEED_TRIVIA_QUESTIONS) {
-        await prisma.bibleQuestion.create({
-          data: {
-            tenantId,
-            type: 'QUIZ',
-            category: q.category,
-            question: q.question,
-            options: q.options,
-            correctAnswer: q.correctAnswer,
-            passageReference: q.passageReference,
-            explanation: q.explanation,
-            points: q.points
-          }
-        });
-      }
+    if (missing.length > 0) {
+      await prisma.bibleQuestion.createMany({
+        data: missing.map((q) => ({
+          tenantId,
+          type: 'QUIZ',
+          category: q.category,
+          question: q.question,
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+          passageReference: q.passageReference,
+          explanation: q.explanation,
+          points: q.points,
+        })),
+      });
     }
   }
 
@@ -459,7 +295,7 @@ export class GameService {
     const questions = await prisma.bibleQuestion.findMany({
       where: whereClause,
       orderBy: { createdAt: 'asc' },
-      take: 20
+      take: 100
     });
 
     const questionIds = questions.map(q => q.id);
@@ -544,6 +380,123 @@ export class GameService {
     return {
       isCorrect,
       pointsEarned,
+      correctAnswer: question.correctAnswer,
+      passageReference: question.passageReference,
+      explanation: question.explanation || 'Terus belajar firman Tuhan setiap hari untuk menumbuhkan iman.',
+    };
+  }
+
+  // =========================================================================
+  // 2B. RONDE BONUS / MAIN LAGI (ENDLESS RANDOMIZED WITH DAILY POINT CAP)
+  // =========================================================================
+
+  private async getDailyBonusStatus(memberId: string, tenantId: string) {
+    const todayStr = this.getJakartaTodayStr();
+    const actionKey = `GAME_BONUS_WIN:${todayStr}`;
+    const winsToday = await prisma.memberActivityLog.count({
+      where: { tenantId, memberId, action: actionKey },
+    });
+    const dailyBonusEarned = Math.min(DAILY_BONUS_POINT_CAP, winsToday * BONUS_POINTS_PER_CORRECT);
+    const remainingBonusPoints = Math.max(0, DAILY_BONUS_POINT_CAP - dailyBonusEarned);
+    return {
+      todayStr,
+      actionKey,
+      dailyBonusEarned,
+      dailyBonusCap: DAILY_BONUS_POINT_CAP,
+      remainingBonusPoints,
+      pointsPerCorrect: BONUS_POINTS_PER_CORRECT,
+    };
+  }
+
+  async getBonusTriviaRound(memberId: string, tenantId: string, category?: string) {
+    await this.ensureTriviaQuestionsSeeded(tenantId);
+
+    const whereClause: any = { tenantId, type: 'QUIZ' };
+    if (category && category !== 'ALL') {
+      whereClause.category = category;
+    }
+
+    const allQuestions = await prisma.bibleQuestion.findMany({ where: whereClause });
+    // Fisher-Yates shuffle
+    const shuffled = [...allQuestions];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    const picked = shuffled.slice(0, BONUS_ROUND_SIZE).map((q) => {
+      let optionsArray: string[] = [];
+      if (Array.isArray(q.options)) {
+        optionsArray = [...(q.options as string[])];
+      } else if (typeof q.options === 'string') {
+        try { optionsArray = JSON.parse(q.options); } catch { optionsArray = []; }
+      }
+      // Shuffle options for fresh challenge
+      for (let i = optionsArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [optionsArray[i], optionsArray[j]] = [optionsArray[j], optionsArray[i]];
+      }
+
+      return {
+        id: q.id,
+        category: q.category || 'UMUM',
+        question: q.question,
+        options: optionsArray,
+        points: BONUS_POINTS_PER_CORRECT,
+      };
+    });
+
+    const bonusStatus = await this.getDailyBonusStatus(memberId, tenantId);
+
+    return {
+      questions: picked,
+      dailyBonusEarned: bonusStatus.dailyBonusEarned,
+      dailyBonusCap: bonusStatus.dailyBonusCap,
+      remainingBonusPoints: bonusStatus.remainingBonusPoints,
+      pointsPerCorrect: bonusStatus.pointsPerCorrect,
+    };
+  }
+
+  async submitBonusTriviaAnswer(memberId: string, tenantId: string, data: { questionId: string; answer: string }) {
+    const parsed = submitAnswerSchema.parse(data);
+    const { questionId, answer } = parsed;
+
+    const question = await prisma.bibleQuestion.findFirst({
+      where: { id: questionId, tenantId },
+    });
+    if (!question) {
+      throw new Error('Pertanyaan tidak ditemukan');
+    }
+
+    const cleanUser = answer.trim().toLowerCase();
+    const cleanCorrect = question.correctAnswer.trim().toLowerCase();
+    const isCorrect = cleanUser === cleanCorrect;
+
+    const bonusStatus = await this.getDailyBonusStatus(memberId, tenantId);
+    let pointsEarned = 0;
+
+    if (isCorrect && bonusStatus.remainingBonusPoints > 0) {
+      pointsEarned = Math.min(BONUS_POINTS_PER_CORRECT, bonusStatus.remainingBonusPoints);
+      await prisma.memberActivityLog.create({
+        data: {
+          tenantId,
+          memberId,
+          action: bonusStatus.actionKey,
+          device: 'MOBILE',
+        },
+      });
+      await this.addPointsAndStreak(memberId, tenantId, pointsEarned);
+    }
+
+    const updatedStatus = await this.getDailyBonusStatus(memberId, tenantId);
+
+    return {
+      isCorrect,
+      pointsEarned,
+      capReached: isCorrect && pointsEarned === 0,
+      dailyBonusEarned: updatedStatus.dailyBonusEarned,
+      dailyBonusCap: updatedStatus.dailyBonusCap,
+      remainingBonusPoints: updatedStatus.remainingBonusPoints,
       correctAnswer: question.correctAnswer,
       passageReference: question.passageReference,
       explanation: question.explanation || 'Terus belajar firman Tuhan setiap hari untuk menumbuhkan iman.',

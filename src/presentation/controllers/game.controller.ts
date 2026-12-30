@@ -67,6 +67,37 @@ export const gameController = {
     }
   },
 
+  async getBonusTriviaRound(req: any, res: Response) {
+    try {
+      const memberId = req.user.memberId;
+      const tenantId = req.user.tenantId;
+      if (!memberId) {
+        return res.status(400).json({ error: 'ID Anggota wajib disertakan' });
+      }
+      const category = (req.query.category as string) || undefined;
+      const data = await gameService.getBonusTriviaRound(memberId, tenantId, category);
+      res.json(data);
+    } catch (e: any) {
+      console.error('[gameController.getBonusTriviaRound] Error:', e);
+      res.status(400).json({ error: e.message });
+    }
+  },
+
+  async submitBonusTriviaAnswer(req: any, res: Response) {
+    try {
+      const memberId = req.user.memberId;
+      const tenantId = req.user.tenantId;
+      if (!memberId) {
+        return res.status(400).json({ error: 'ID Anggota wajib disertakan' });
+      }
+      const result = await gameService.submitBonusTriviaAnswer(memberId, tenantId, req.body);
+      res.json(result);
+    } catch (e: any) {
+      console.error('[gameController.submitBonusTriviaAnswer] Error:', e);
+      res.status(400).json({ error: e.message });
+    }
+  },
+
   // Backward compatibility
   async getTodayQuestions(req: any, res: Response) {
     try {
